@@ -1,0 +1,88 @@
+# Development infrastructure for Polyglot Academy.
+#
+# Production images, secrets and deployment rules are defined in docs/18-DEPLOYMENT-DESIGN.md (P8).
+# The stable project name keeps volumes and networks predictable (`polyglot-academy_*`).
+name: polyglot-academy
+
+services:
+  # PostgreSQL - source of truth (DEC-003). Schema objects come from Prisma migrations only (DEC-007).
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: polyglot_academy
+    ports:
+      # Bound to loopback: the development database must not be reachable from the network.
+      - '127.0.0.1:5432:5432'
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./init-scripts:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U postgres -d polyglot_academy']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - polyglot-network
+
+  # Redis - cache, rate limiting and temporary state only (DEC-004).
+  redis:
+    image: redis:7-alpine
+    command: redis-server --appendonly yes --maxmemory 256mb --maxmemory-policy allkeys-lru
+    ports:
+      - '127.0.0.1:6379:6379'
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - polyglot-network
+
+  # pgAdmin - optional database UI, started only with `--profile tools`.
+  pgadmin:
+    image: dpage/pgadmin4:8
+    environment:
+      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_DEFAULT_EMAIL:-admin@polyglot.local}
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_DEFAULT_PASSWORD:-polyglot-dev-only}
+      PGADMIN_CONFIG_SERVER_MODE: 'False'
+    ports:
+      - '127.0.0.1:5050:80'
+    volumes:
+      - pgadmin_data:/var/lib/pgadmin
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - polyglot-network
+    profiles:
+      - tools
+
+  # Redis Commander - optional Redis UI, started only with `--profile tools`.
+  redis-commander:
+    image: ghcr.io/joeferner/redis-commander:latest
+    environment:
+      REDIS_HOSTS: local:redis:6379
+      HTTP_USER: ${REDIS_COMMANDER_USER:-polyglot}
+      HTTP_PASSWORD: ${REDIS_COMMANDER_PASSWORD:-polyglot-dev-only}
+    ports:
+      - '127.0.0.1:8081:8081'
+    depends_on:
+      redis:
+        condition: service_healthy
+    networks:
+      - polyglot-network
+    profiles:
+      - tools
+
+volumes:
+  postgres_data:
+  redis_data:
+  pgadmin_data:
+
+networks:
+  polyglot-network:
+    driver: bridge

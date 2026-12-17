@@ -1,0 +1,345 @@
+
+# API Specification — Polyglot Academy
+
+## 1. General Rules
+
+Base path: /api/v1
+
+Use HTTPS outside local development.
+
+All request data must be validated.
+
+All protected endpoints must authenticate and authorize server-side.
+
+Do not expose database entities directly.
+
+## 2. Response Convention
+
+Status: APPROVED for the envelope shape (OD-API-01, DEC-012, 2026-12-14).
+
+Every endpoint returns the same envelope. `meta` is always present; `data` and `error` are mutually exclusive.
+
+Success:
+
+```json
+{
+  "success": true,
+  "data": {},
+  "error": null,
+  "meta": {
+    "requestId": "01J8Z3K5V6",
+    "timestamp": "2026-12-14T09:30:00.000Z",
+    "version": "v1"
+  }
+}
+```
+
+Paginated success (`meta.pagination` is present only on collection endpoints):
+
+```json
+{
+  "success": true,
+  "data": [],
+  "error": null,
+  "meta": {
+    "requestId": "01J8Z3K5V6",
+    "timestamp": "2026-12-14T09:30:00.000Z",
+    "version": "v1",
+    "pagination": { "page": 1, "pageSize": 20, "total": 0, "totalPages": 0 }
+  }
+}
+```
+
+Error:
+
+```json
+{
+  "success": false,
+  "data": null,
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "Request validation failed",
+    "details": [{ "field": "email", "message": "Email không hợp lệ" }]
+  },
+  "meta": {
+    "requestId": "01J8Z3K5V6",
+    "timestamp": "2026-12-14T09:30:00.000Z",
+    "version": "v1"
+  }
+}
+```
+
+Rules:
+- `error.code` must come from the approved list in docs/15-ERROR-HANDLING-LOGGING.md.
+- `error.message` is a user-safe message; it must not contain stack traces, SQL, provider payloads or secrets.
+- `details` is `null` or a list of field-level problems.
+- `data` is `null` on error and `error` is `null` on success.
+- `meta.requestId` echoes the request correlation identifier used in logs.
+
+The API keeps its own envelope and pagination types in `apps/api/src/common/`; aligning
+`packages/shared-types` to them is tracked as KI-07 because the API does not import that package yet.
+
+## 3. API Domains
+
+### Authentication
+- POST /auth/register
+- POST /auth/login
+- POST /auth/refresh
+- POST /auth/logout
+- POST /auth/logout-all
+- POST /auth/forgot-password
+- POST /auth/reset-password
+- GET /auth/me
+
+### Users
+- GET /users/me
+- PATCH /users/me
+- GET /admin/users
+- GET /admin/users/:id
+
+### Languages
+- GET /languages
+- GET /languages/:id
+
+### Learning Frameworks
+- GET /languages/:languageId/frameworks
+- GET /frameworks/:id/levels
+
+### Courses
+- GET /courses
+- GET /courses/:id
+- POST /admin/courses
+- PATCH /admin/courses/:id
+
+### Lessons
+- GET /courses/:courseId/modules
+- GET /lessons/:id
+- POST /admin/lessons
+- PATCH /admin/lessons/:id
+
+### Enrollment
+- POST /courses/:courseId/enroll
+- GET /me/enrollments
+
+### Learning Progress
+- GET /me/progress
+- POST /lessons/:lessonId/complete
+
+### Exercises
+- GET /lessons/:lessonId/exercises
+- POST /exercises/:id/attempts
+- GET /attempts/:id
+
+### AI
+- POST /ai/explanations
+- POST /ai/practice
+- POST /ai/writing-feedback
+- GET /ai/usage
+
+### Billing
+- GET /plans
+- POST /orders
+- GET /me/subscription
+- GET /me/payments
+
+### Payment
+- POST /payments/vnpay/create
+- GET /payments/vnpay/return
+- GET or POST /payments/vnpay/ipn according to VNPay integration requirements.
+
+### Implemented endpoints
+
+- `GET /health` (outside `/api/v1`, no envelope) - liveness and dependency status (P1-06).
+- `POST /api/v1/auth/register` - learner registration (P2-03).
+- `POST /api/v1/auth/login` - credential login and session creation (P2-04).
+- `POST /api/v1/auth/refresh` - rotate the refresh session and issue a new access token (P2-06).
+- `POST /api/v1/auth/logout` - revoke the presented session and clear the cookie (P2-05).
+- `POST /api/v1/auth/logout-all` - revoke every session of the authenticated user (P2-05).
+- `POST /api/v1/auth/forgot-password` - start password recovery (P2-08).
+- `POST /api/v1/auth/reset-password` - complete password recovery with a single-use token (P2-08).
+- `GET /api/v1/users/me` - read the authenticated profile (P2-11).
+- `PATCH /api/v1/users/me` - update the authenticated profile (P2-11).
+
+#### POST /api/v1/auth/register
+
+Public endpoint. Creates a learner account and assigns the `STUDENT` role in the same transaction.
+
+Request:
+
+```json
+{ "email": "lan@example.com", "password": "mật khẩu rất dài", "displayName": "Lan" }
+```
+
+Rules (DEC-019, DEC-020):
+- `email` is trimmed, lowercased and unique; uniqueness includes soft-deleted accounts.
+- `password` is 12-128 Unicode code points and must not be in the common-password deny list.
+- `displayName` is trimmed and 1-100 characters.
+- Unknown properties are rejected.
+
+Responses:
+- `201` with `data.user` = `{ id, email, displayName, isActive, lastLoginAt, createdAt, updatedAt }`;
+  no credential field is ever returned.
+- `400 VALIDATION_ERROR` with `details[]` field entries.
+- `409 RESOURCE_CONFLICT` with a generic message; the API never confirms whether an email exists.
+
+#### POST /api/v1/auth/login
+
+Public endpoint. Verifies the Argon2id hash and starts a session (DEC-018).
+
+Request:
+
+```json
+{ "email": "lan@example.com", "password": "mật khẩu rất dài" }
+```
+
+Behaviour:
+- Every failure (unknown email, wrong password, inactive or soft-deleted account) returns the same
+  `401 INVALID_CREDENTIALS` with one generic message. An unknown email is still verified against a
+  dummy Argon2id hash, so response time does not reveal account existence.
+- Success returns `200` with `data.user`, `data.accessToken` (JWT with `iss`/`aud` from
+  `CONSTANTS`, 15-minute lifetime) and `data.expiresIn` in seconds.
+- The refresh token is delivered only as an httpOnly, SameSite=Lax cookie scoped to `/api/v1/auth`
+  (Secure in production) with a 7-day lifetime; only its SHA-256 hash is stored.
+- `last_login_at` is updated and the session row records `user_agent` and `ip_address`.
+- No credential field is ever returned in the response body.
+- A new login starts a new session family; when a user already has five active families the oldest one
+  is revoked (`revoked_reason = 'SESSION_LIMIT'`).
+
+#### POST /api/v1/auth/refresh
+
+Public endpoint; the refresh cookie identifies the session. POST-only.
+
+Behaviour:
+- Verifies the stored SHA-256 hash, the expiry, the account state and that the session is not revoked.
+  Every failure is `401 SESSION_EXPIRED` and clears the cookie.
+- Rotation: the presented token is revoked (`revoked_reason = 'ROTATED'`) and its successor is created
+  in the same `family_id` with `parent_token_id` pointing at the consumed token. The two writes run in
+  one transaction, so two concurrent requests cannot both succeed.
+- Reuse detection: presenting an already revoked token revokes every still-active token of its family
+  (`revoked_reason = 'REUSE_DETECTED'`) before returning `401 SESSION_EXPIRED`. An expired token is
+  refused without family revocation.
+- Returns `200 { accessToken, expiresIn }` and replaces the refresh cookie with the new token; the
+  refresh token never appears in the response body.
+- The successor gets a fresh `JWT_REFRESH_TOKEN_TTL` (7 days) lifetime.
+
+#### POST /api/v1/auth/logout
+
+Public endpoint; the refresh cookie identifies the session.
+- Revokes the matching `refresh_tokens` row (`revoked_reason = 'LOGOUT'`) and clears the cookie.
+- Idempotent: a missing cookie, an unknown token or an already revoked token returns
+  `200 { "revoked": false }` without an error.
+- Always returns `200` with `data.revoked`.
+
+#### POST /api/v1/auth/logout-all
+
+Requires `Authorization: Bearer <access token>`; a missing or invalid token is
+`401 AUTHENTICATION_REQUIRED`, an expired one is `401 SESSION_EXPIRED`.
+- Revokes every active session of the caller (`revoked_reason = 'LOGOUT_ALL'`), clears the refresh
+  cookie and returns `200 { "revoked": <count> }`.
+- Already issued access tokens stay valid until they expire (15 minutes); only refresh sessions are
+  revoked, which is the approved stateless-JWT trade-off in DEC-018.
+
+#### POST /api/v1/auth/forgot-password
+
+Public endpoint.
+- Request `{ "email": "..." }`; the response is always `200 { "requested": true }`, whether the email
+  exists, is inactive or is unknown (anti-enumeration).
+- For an active account one single-use token is created (only its SHA-256 hash is stored, lifetime
+  `PASSWORD_RESET_TOKEN_TTL` = 15 minutes) and previous unused links are invalidated.
+- The reset link is emailed through the server-side `SMTP_*` configuration. When SMTP is not
+  configured the token is still created but no email is sent and a warning is logged (no token in logs).
+
+#### POST /api/v1/auth/reset-password
+
+Public endpoint.
+- Request `{ "token": "...", "password": "..." }`; the password must satisfy the approved policy
+  (DEC-020) or the response is `400 VALIDATION_ERROR` with a `password` detail.
+- An unknown, expired or already used token returns `400 VALIDATION_ERROR` with a `token` detail; no
+  information about the account is revealed.
+- Success stores the Argon2id hash, marks the token (and every other outstanding link of the user)
+  used, revokes every refresh session with `PASSWORD_CHANGED` and returns `200 { "reset": true }`.
+
+#### GET /api/v1/users/me
+
+Requires `Authorization: Bearer <access token>` (`AUTHENTICATION_REQUIRED` when missing/invalid,
+`SESSION_EXPIRED` when expired or the account is gone).
+Returns `200` with the public projection: `id`, `email`, `displayName`, `isActive`, `lastLoginAt`,
+`createdAt`, `updatedAt`. No credential field is ever returned.
+
+#### PATCH /api/v1/users/me
+
+Requires the access token. Body `{ "displayName": "..." }`; the name is trimmed, 1-100 characters, and
+unknown properties are rejected with `VALIDATION_ERROR` (a client cannot send `roles` or other
+privilege fields). Returns the updated public projection. Ownership is structural: the token subject is
+the only account that can be read or changed here.
+
+Every other endpoint in this inventory is not implemented yet. This list is a proposed endpoint
+inventory, not permission to implement all endpoints immediately.
+
+## 4. Pagination
+
+Status: APPROVED (OD-API-03, DEC-014, 2026-12-14).
+
+Collection endpoints use two query parameters:
+
+```text
+GET /api/v1/courses?page=1&pageSize=20
+```
+
+Proposed values:
+
+| Parameter | Default | Minimum | Maximum |
+|---|---|---|---|
+| `page` | 1 | 1 | — |
+| `pageSize` | 20 | 1 | 100 |
+
+Rules:
+- Invalid or out-of-range values are rejected with `VALIDATION_ERROR`; they are never silently clamped in a way the client cannot detect.
+- Pagination information is returned in `meta.pagination` (`page`, `pageSize`, `total`, `totalPages`) as defined in section 2.
+- `pageSize` replaces the earlier `limit` example; `limit` is not part of the contract.
+- Single-resource endpoints never return `meta.pagination`.
+- Unbounded collection responses are not permitted, including admin and export endpoints.
+
+## 5. Validation
+
+Validate:
+- Required fields.
+- String lengths.
+- Email format.
+- Enum values.
+- Numeric boundaries.
+- IDs.
+- Pagination.
+- Nested payloads.
+- File metadata.
+
+Never rely only on frontend validation.
+
+## 6. Authorization
+
+Each endpoint must document:
+- Authentication requirement.
+- Required permission.
+- Resource ownership condition.
+- Entitlement requirement, if applicable.
+
+## 7. OpenAPI
+
+All implemented endpoints must have:
+- Summary.
+- Description.
+- Request DTO.
+- Response DTO.
+- Error responses.
+- Authentication information.
+- Authorization notes.
+
+## 8. Contract Changes
+
+Breaking API changes require:
+1. Impact analysis.
+2. Owner approval.
+3. Updated DTOs.
+4. Updated OpenAPI.
+5. Updated tests.
+6. Updated frontend consumers.

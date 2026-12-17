@@ -1,0 +1,17 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "jsx": "react-jsx",
+    "types": ["vite/client", "node"],
+    "noEmit": true,
+    "baseUrl": ".",
+    "paths": {
+      "@/*": ["src/*"],
+      "@polyglot/shared-types": ["../../packages/shared-types/src"],
+      "@polyglot/api-contracts": ["../../packages/api-contracts/src"],
+      "@polyglot/shared-config": ["../../packages/shared-config/src"]
+    }
+  },
+  "include": ["src", "vite.config.ts"]
+}

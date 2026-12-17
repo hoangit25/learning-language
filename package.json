@@ -1,0 +1,50 @@
+{
+  "name": "polyglot-academy",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Polyglot Academy - Multilingual Learning Platform",
+  "packageManager": "pnpm@9.0.0",
+  "engines": {
+    "node": ">=20.0.0",
+    "pnpm": ">=9.0.0"
+  },
+  "scripts": {
+    "build:packages": "pnpm -r --filter \"./packages/*\" --if-present run build",
+    "dev": "pnpm build:packages && pnpm -r --parallel --if-present run dev",
+    "build": "pnpm -r --if-present run build",
+    "lint": "pnpm -r --if-present run lint",
+    "lint:fix": "pnpm -r --if-present run lint:fix",
+    "typecheck": "pnpm build:packages && pnpm -r --if-present run typecheck",
+    "test": "pnpm build:packages && pnpm -r --if-present run test",
+    "test:watch": "pnpm -r --if-present run test:watch",
+    "test:coverage": "pnpm build:packages && pnpm -r --if-present run test:coverage",
+    "test:e2e": "pnpm build:packages && pnpm --filter @polyglot/api run test:e2e",
+    "clean": "pnpm -r --if-present run clean",
+    "db:generate": "pnpm --filter @polyglot/api run db:generate",
+    "db:push": "pnpm --filter @polyglot/api run db:push",
+    "db:migrate": "pnpm --filter @polyglot/api run db:migrate",
+    "db:migrate:deploy": "pnpm --filter @polyglot/api run db:migrate:deploy",
+    "db:seed": "pnpm build:packages && pnpm --filter @polyglot/api run db:seed",
+    "db:studio": "pnpm --filter @polyglot/api run db:studio",
+    "docker:up": "docker compose -f infrastructure/docker/docker-compose.yml up -d",
+    "docker:down": "docker compose -f infrastructure/docker/docker-compose.yml down",
+    "docker:logs": "docker compose -f infrastructure/docker/docker-compose.yml logs -f",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "format:check:code": "prettier --check \"**/*.{ts,tsx,js,cjs,mjs,json,css,html,yml,yaml}\""
+  },
+  "devDependencies": {
+    "@types/node": "^20.11.0",
+    "@typescript-eslint/eslint-plugin": "^6.19.0",
+    "@typescript-eslint/parser": "^6.19.0",
+    "eslint": "^8.56.0",
+    "eslint-import-resolver-typescript": "^3.6.0",
+    "eslint-plugin-import": "^2.29.1",
+    "eslint-plugin-react-hooks": "^4.6.0",
+    "eslint-plugin-react-refresh": "^0.4.5",
+    "prettier": "^3.2.0",
+    "prettier-package-json": "^2.8.0",
+    "typescript": "^5.3.0"
+  }
+}

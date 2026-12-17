@@ -1,0 +1,266 @@
+# CI for Polyglot Academy (P1-13).
+#
+# Runs on the repository's real default branch (`master`). If the branch is ever
+# renamed, both filters below must change with it.
+#
+# Deliberately not wired yet (no repository secret is required today):
+# - Docker image builds: the four Dockerfiles are created in P8-02.
+# - Codecov upload / Snyk scan: both need owner-provided tokens
+#   (CODECOV_TOKEN, SNYK_TOKEN). Coverage is uploaded as a workflow artifact and
+#   `pnpm audit` runs instead until the owner approves those providers.
+
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  NODE_VERSION: '20'
+  PNPM_VERSION: '9'
+  PYTHON_VERSION: '3.12'
+
+jobs:
+  # ============================================
+  # Lint, typecheck and format (no services needed)
+  # ============================================
+  js-quality:
+    name: JS quality gates
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: ${{ env.PNPM_VERSION }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # Typecheck and build consume the generated Prisma types (P2-01); generate needs no database.
+      - name: Generate Prisma Client
+        run: pnpm --filter @polyglot/api run db:generate
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      # Markdown is excluded until KI-02 is decided; code and configuration are gated.
+      - name: Format check (code and configuration)
+        run: pnpm format:check:code
+
+  # ============================================
+  # Unit and integration tests
+  # ============================================
+  js-tests:
+    name: JS tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: polyglot_academy_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d polyglot_academy_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      NODE_ENV: test
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/polyglot_academy_test?schema=public
+      REDIS_URL: redis://localhost:6379
+      # CI-only value. Never reuse it outside GitHub Actions; JWT_SECRET needs 32+ characters.
+      JWT_SECRET: ci-only-jwt-secret-change-me-1234567890
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: ${{ env.PNPM_VERSION }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # Prisma cannot generate a client until the first model exists (KI-06),
+      # so both steps stay skipped until P2-01 adds the identity schema.
+      - name: Detect Prisma models
+        id: prisma
+        run: |
+          if grep -Eq '^[[:space:]]*model[[:space:]]+' apps/api/prisma/schema.prisma; then
+            echo "has_models=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_models=false" >> "$GITHUB_OUTPUT"
+            echo "No Prisma model yet (KI-06); skipping generate and migrate."
+          fi
+
+      - name: Generate Prisma Client
+        if: steps.prisma.outputs.has_models == 'true'
+        run: pnpm --filter @polyglot/api run db:generate
+
+      - name: Apply database migrations
+        if: steps.prisma.outputs.has_models == 'true'
+        run: pnpm --filter @polyglot/api run db:migrate:deploy
+
+      - name: Run tests with coverage
+        run: pnpm test:coverage
+
+      - name: Prepare e2e database
+        run: pnpm build:packages
+
+      - name: Run auth e2e tests
+        run: pnpm --filter @polyglot/api run test:e2e
+        env:
+          TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/polyglot_academy_test?schema=public
+          JWT_SECRET: ci-only-jwt-secret-change-me-1234567890
+
+      - name: Upload coverage reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-reports
+          path: apps/*/coverage/lcov.info
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # ============================================
+  # AI adapter tests (Python, provider mocked)
+  # ============================================
+  python-tests:
+    name: AI service tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: 'pip'
+          cache-dependency-path: apps/ai-service/requirements*.txt
+
+      - name: Install dependencies
+        working-directory: apps/ai-service
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements-dev.txt
+
+      # No OPENROUTER_API_KEY is needed: every provider call is mocked (KI-09).
+      - name: Run tests
+        working-directory: apps/ai-service
+        run: python -m pytest
+
+  # ============================================
+  # Production build
+  # ============================================
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    needs: [js-quality, js-tests, python-tests]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: ${{ env.PNPM_VERSION }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Generate Prisma Client
+        run: pnpm --filter @polyglot/api run db:generate
+
+      - name: Build all workspaces
+        run: pnpm build
+
+      - name: Upload build output
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-output
+          path: |
+            apps/*/dist
+            packages/*/dist
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # ============================================
+  # Dependency audit (informational)
+  # ============================================
+  dependency-audit:
+    name: Dependency audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: ${{ env.PNPM_VERSION }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # Advisory only until a security-scanning provider is approved.
+      - name: pnpm audit (production dependencies)
+        continue-on-error: true
+        run: pnpm audit --prod

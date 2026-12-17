@@ -1,0 +1,80 @@
+
+# Content CMS and Review Workflow
+
+## 1. Purpose
+
+Manage educational content through a controlled authoring, review and publication process.
+
+## 2. Content Roles
+
+- Content Editor: creates and edits content.
+- Content Reviewer: reviews submitted content.
+- Admin: manages content operations according to permissions.
+- Student: reads published content only.
+
+## 3. Content Lifecycle
+
+```text
+DRAFT
+  |
+  v
+IN_REVIEW
+  |
+  +------> REJECTED
+  |            |
+  |            v
+  |          DRAFT
+  |
+  v
+APPROVED
+  |
+  v
+PUBLISHED
+```
+
+Additional states such as ARCHIVED may be introduced only after their semantics are defined.
+
+## 4. Rules
+
+- Draft content is private to authorized staff.
+- Submitted content is read-only for the review process unless returned for revision.
+- Rejection must include a reason.
+- Review actions must record reviewer and timestamp.
+- Authors cannot approve their own content by default.
+- Only approved content may be published.
+- Published versions must remain traceable.
+- Editing published content must not silently alter historical learner attempts.
+
+## 5. Review Record
+
+A review record should identify:
+- Content type.
+- Content identifier.
+- Submitted version.
+- Author.
+- Reviewer.
+- Decision.
+- Comment.
+- Timestamp.
+
+## 6. Publication
+
+Publication must:
+- Verify approved state.
+- Verify required content fields.
+- Record published version.
+- Record actor and timestamp.
+- Prevent unauthorized publication.
+
+## 7. Tests
+
+Test:
+- Editor creates draft.
+- Editor submits draft.
+- Unauthorized user cannot review.
+- Author cannot approve own content.
+- Reviewer rejects content.
+- Editor revises rejected content.
+- Reviewer approves content.
+- Authorized publisher publishes approved content.
+- Learner cannot retrieve draft content.

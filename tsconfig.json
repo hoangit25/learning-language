@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json.schemastore.org/tsconfig",
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "lib": ["ES2022"],
+    "strict": true,
+    "skipLibCheck": true,
+    "esModuleInterop": true,
+    "allowSyntheticDefaultImports": true,
+    "forceConsistentCasingInFileNames": true,
+    "resolveJsonModule": true,
+    "sourceMap": true,
+    "noEmit": true,
+    "baseUrl": ".",
+    "paths": {
+      "@polyglot/shared-types": ["packages/shared-types/src"],
+      "@polyglot/api-contracts": ["packages/api-contracts/src"],
+      "@polyglot/shared-config": ["packages/shared-config/src"]
+    }
+  },
+  "exclude": ["node_modules", "dist", "build", "**/node_modules/**"]
+}
