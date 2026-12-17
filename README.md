@@ -300,6 +300,13 @@ Do not run `pnpm install` with `--no-frozen-lockfile` in CI; the lockfile is aut
 
 Markdown files are intentionally excluded from `pnpm format`; only code and configuration files are auto-formatted.
 
+## Branch and pull-request workflow
+
+- Task work happens on `feature/<task-id>-<slug>`, `fix/<slug>` or `chore/<slug>` branches.
+- Every branch is pushed and opened as a pull request into `master`; CI must pass on the pull request.
+- Pull requests are squash-merged into `master` after the checks are green; `PLAN.md` is updated in the
+  same branch so the task record ships with its code.
+
 ## License
 
 OPEN – Project owner decision required.
