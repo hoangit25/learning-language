@@ -52,6 +52,10 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      # Lint/typecheck resolve the compiled @polyglot/shared-config output, which is gitignored.
+      - name: Build shared packages
+        run: pnpm build:packages
+
       # Typecheck and build consume the generated Prisma types (P2-01); generate needs no database.
       - name: Generate Prisma Client
         run: pnpm --filter @polyglot/api run db:generate
