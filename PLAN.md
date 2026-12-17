@@ -43,7 +43,11 @@ Status summary (2026-12-16):
   auth lifecycle; unit suites stay at 183 API tests.
 - `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm build` are green across all six JS workspaces (API: 183 Jest tests).
 - Environment validation has exactly one schema (`packages/shared-config` -> compiled `dist/`); `apps/api` is a thin adapter (P1-11).
-- CI (`.github/workflows/ci.yml`) targets `master`, requires no secret, and is validated offline only (KI-20).
+- CI (`.github/workflows/ci.yml`) targets `master`, requires no secret, and is **verified on GitHub
+  Actions** (run 50014681701, 2026-12-17: quality gates, unit + e2e tests, Python tests, audit and
+  build all succeeded). KI-20 is closed.
+- Repository: `https://github.com/hoangit25/learning-language.git`, default branch `master`.
+  Task work uses `feature/*`, `fix/*` or `chore/*` branches merged into `master`.
 - `apps/ai-service` (Python) is verified separately: 20 pytest tests, provider mocked, no network.
 - Docker Compose: stable project `polyglot-academy`, PostgreSQL 16 + Redis 7 healthy, all ports published on
   `127.0.0.1` only. Containers are removed after verification; volumes kept. On this machine a native
@@ -1993,6 +1997,53 @@ Issues:
 Decisions required:
 - None blocking P3-01 for the language list itself; OD-CONT-01 (HSK framework version) is needed before
   seeding Chinese levels.
+
+Next task:
+- P3-01 Language management.
+
+### Session 27 — 2026-12-17
+
+Task:
+Repository bootstrap and CI verification (configuration/fix maintenance; no PLAN task ID).
+
+Status:
+Done. KI-20 closed.
+
+Implemented:
+- Added the owner-provided remote `https://github.com/hoangit25/learning-language.git` and created the
+  initial commit `93a9012` (210 files: documentation, workspace tooling, both frontends, NestJS API,
+  FastAPI adapter, Prisma schema/migration/seed, tests and CI). Pushed `master`; GitHub made it the
+  default branch and the repository is public.
+- First Actions run `50013966628` (commit `93a9012`) failed: every Node job stopped at "Setup pnpm"
+  because `pnpm/action-setup@v4` received both `version: 9` and the `packageManager: pnpm@9.0.0` field.
+  Fixed in `60016be` by removing the `version` input (and the now unused `PNPM_VERSION` env), so the
+  action reads `packageManager`.
+- Second run `50014315583` (commit `60016be`): `JS tests` (including the auth e2e suite), `AI service
+  tests` and `Dependency audit` succeeded; `JS quality gates` failed at `Lint` because
+  `packages/shared-config/dist` is gitignored and was never built in a clean checkout, so
+  `import/no-unresolved` failed on Linux (the local Windows workspace already had `dist`).
+  Fixed in `fadcfd3` by adding a "Build shared packages" step before lint/typecheck.
+- Third run `50014681701` (commit `fadcfd3`): **all five jobs succeeded** - JS quality gates, JS tests
+  (unit + e2e), AI service tests, dependency audit and build. KI-20 is closed.
+
+Files modified:
+- .github/workflows/ci.yml, PLAN.md
+
+Tests:
+- Local gates before pushing: typecheck, lint, format:check:code, unit tests (api 183, admin 4, web 3),
+  build and `test:e2e` (6) all green.
+- GitHub Actions: run 50014681701 -> success (5/5 jobs), verified through the public API.
+
+Issues:
+- Markdown is still excluded from the format gate (KI-02).
+- Recovery-email delivery (SMTP) remains unverified (DEC-021).
+- Local database verification continues to use port 5433 because the native PostgreSQL owns 5432
+  (KI-21).
+- Branch convention from this point: `feature/<task>`, `fix/<issue>` or `chore/<topic>`, merged into
+  `master`; PLAN updates are included in the same branch.
+
+Decisions required:
+- None blocking P3-01.
 
 Next task:
 - P3-01 Language management.
