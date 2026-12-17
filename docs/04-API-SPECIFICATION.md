@@ -159,6 +159,8 @@ The API keeps its own envelope and pagination types in `apps/api/src/common/`; a
 - `POST /api/v1/auth/reset-password` - complete password recovery with a single-use token (P2-08).
 - `GET /api/v1/users/me` - read the authenticated profile (P2-11).
 - `PATCH /api/v1/users/me` - update the authenticated profile (P2-11).
+- `GET /api/v1/languages` - list active languages (P3-01).
+- `GET /api/v1/languages/:id` - read one active language (P3-01).
 
 #### POST /api/v1/auth/register
 
@@ -272,6 +274,19 @@ Requires the access token. Body `{ "displayName": "..." }`; the name is trimmed,
 unknown properties are rejected with `VALIDATION_ERROR` (a client cannot send `roles` or other
 privilege fields). Returns the updated public projection. Ownership is structural: the token subject is
 the only account that can be read or changed here.
+
+#### GET /api/v1/languages
+
+Public, paginated (`page`, `pageSize` per DEC-014). Only active languages are returned, ordered by
+`displayOrder` then `name`. `data` is the language list and `meta.pagination` carries `page`,
+`pageSize`, `total` and `totalPages`.
+
+Language shape: `{ id, code, name, nativeName, displayOrder, isActive }`.
+
+#### GET /api/v1/languages/:id
+
+Public. `id` must be a UUID (`VALIDATION_ERROR` for anything else). Only active rows are visible; an
+unknown or inactive id returns `RESOURCE_NOT_FOUND`.
 
 Every other endpoint in this inventory is not implemented yet. This list is a proposed endpoint
 inventory, not permission to implement all endpoints immediately.

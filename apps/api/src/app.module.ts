@@ -5,6 +5,7 @@ import { validateApiEnv } from './config/env.validation';
 import { AuthModule } from './modules/auth/auth.module';
 import { AuthorizationModule } from './modules/authorization/authorization.module';
 import { HealthModule } from './modules/health/health.module';
+import { LanguagesModule } from './modules/languages/languages.module';
 import { UsersModule } from './modules/users/users.module';
 import { PrismaModule } from './prisma/prisma.module';
 
@@ -17,9 +18,10 @@ import { PrismaModule } from './prisma/prisma.module';
     }),
     PrismaModule,
     HealthModule,
-    UsersModule,
     AuthorizationModule,
+    UsersModule,
     AuthModule,
+    LanguagesModule,
   ],
 })
 export class AppModule {}

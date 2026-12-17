@@ -129,13 +129,37 @@ async function seedRolePermissions(): Promise<number> {
   return total;
 }
 
+const LANGUAGES = [
+  { code: 'en', name: 'English', nativeName: 'English', displayOrder: 1 },
+  { code: 'ja', name: 'Japanese', nativeName: '日本語', displayOrder: 2 },
+  { code: 'zh', name: 'Chinese', nativeName: '中文', displayOrder: 3 },
+  { code: 'ko', name: 'Korean', nativeName: '한국어', displayOrder: 4 },
+];
+
+async function seedLanguages(): Promise<number> {
+  for (const language of LANGUAGES) {
+    await prisma.language.upsert({
+      where: { code: language.code },
+      update: {
+        name: language.name,
+        nativeName: language.nativeName,
+        displayOrder: language.displayOrder,
+      },
+      create: language,
+    });
+  }
+
+  return LANGUAGES.length;
+}
+
 async function main(): Promise<void> {
   const roles = await seedRoles();
   const permissions = await seedPermissions();
   const mappings = await seedRolePermissions();
+  const languages = await seedLanguages();
 
   console.log(
-    `Seeded ${roles} roles, ${permissions} permissions and ${mappings} role-permission mappings.`
+    `Seeded ${roles} roles, ${permissions} permissions, ${mappings} role-permission mappings and ${languages} languages.`
   );
 }
 

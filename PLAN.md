@@ -9,7 +9,7 @@ Current phase: Phase 3 — Language and Content Management
 
 Overall status: IN PROGRESS
 
-Current task: P3-01
+Current task: P3-02
 
 Only one task may be actively implemented at a time.
 
@@ -41,7 +41,9 @@ Status summary (2026-12-16):
   the access token is the only source of the owner, so cross-user addressing is impossible by design.
 - Phase 2: DONE (P2-01..P2-12). A real-database E2E suite (`pnpm test:e2e`, 6 tests) covers the whole
   auth lifecycle; unit suites stay at 183 API tests.
-- `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm build` are green across all six JS workspaces (API: 183 Jest tests).
+- Phase 3: P3-01 DONE. `languages` catalogue (migration, seeded en/ja/zh/ko) with paginated public
+  read endpoints; e2e suite now has 10 tests (4 catalogue + 6 auth).
+- `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm build` are green across all six JS workspaces (API: 193 Jest tests).
 - Environment validation has exactly one schema (`packages/shared-config` -> compiled `dist/`); `apps/api` is a thin adapter (P1-11).
 - CI (`.github/workflows/ci.yml`) targets `master`, requires no secret, and is **verified on GitHub
   Actions** (run 50014681701, 2026-12-17: quality gates, unit + e2e tests, Python tests, audit and
@@ -116,7 +118,7 @@ Acceptance:
 
 ## 6. Phase 3 — Language and Content Management
 
-- [ ] P3-01 Language management.
+- [x] P3-01 Language management. (`languages` table + migration, seeded en/ja/zh/ko, paginated public `GET /languages` and `GET /languages/:id`, active-only filtering; unit + e2e verified)
 - [ ] P3-02 Learning framework and level management.
 - [ ] P3-03 Category management.
 - [ ] P3-04 Course management.
@@ -2047,6 +2049,67 @@ Decisions required:
 
 Next task:
 - P3-01 Language management.
+
+### Session 28 — 2026-12-17
+
+Task:
+P3-01 Language management.
+
+Status:
+DONE.
+
+Implemented:
+- Prisma `Language` model and migration `20261217091340_language_catalogue`: uuid PK, unique
+  `code` varchar(10), `name`, `native_name`, `is_active`, `display_order`, UTC timestamps, index
+  `(is_active, display_order)`. Reference data uses `isActive` instead of soft delete.
+- Seed now upserts the four supported languages (`en` English/English, `ja` Japanese/日本語,
+  `zh` Chinese/中文, `ko` Korean/한국어) with display order 1-4.
+- New `modules/languages`: read-only repository (paginated active query in one transaction with the
+  count), service applying the approved pagination defaults and mapping unknown ids to
+  `RESOURCE_NOT_FOUND`, and public controller:
+  - `GET /api/v1/languages` (paginated, active only, ordered by `displayOrder` then `name`);
+  - `GET /api/v1/languages/:id` (`ParseUUIDPipe`, active only).
+  - Registered in `AppModule`.
+- CI triggers extended to `feature/**`, `fix/**` and `chore/**` pushes so task branches are validated
+  before a PR/merge.
+- Tests: repository (filters, ordering, pagination, single lookup), service (defaults, explicit
+  pagination, not-found), controller (envelope, pagination meta, invalid UUID, 404) and a new
+  real-database e2e suite (seed list, pagination, detail, hidden inactive row, malformed id).
+
+Files created:
+- apps/api/src/modules/languages/language.types.ts, languages.repository.ts, languages.service.ts,
+  languages.controller.ts, languages.module.ts and the three spec files
+- apps/api/test/languages.e2e-spec.ts
+- apps/api/prisma/migrations/20261217091340_language_catalogue/migration.sql
+
+Files modified:
+- apps/api/prisma/schema.prisma, apps/api/prisma/seed.ts, apps/api/src/app.module.ts,
+  .github/workflows/ci.yml, docs/03-DATABASE-DESIGN.md, docs/04-API-SPECIFICATION.md, PLAN.md
+
+Files deleted:
+- none
+
+Tests (Windows 11, Node 22.23.4, pnpm 9.0.0, Docker PostgreSQL 16 on 5433):
+- Unit: `pnpm --filter @polyglot/api run test` -> **31 suites, 193 tests passed** (was 183).
+- E2E: `pnpm test:e2e` -> migrate deploy applied the new migration to the test database, seed reported
+  "... and 4 languages", **2 suites / 10 tests passed** (4 catalogue + 6 auth).
+- Integration: the developer database shows exactly four active languages with the approved native
+  names and display order.
+- Root gates: typecheck, lint, format:check:code, tests and build all green.
+
+Issues:
+- Create/update/delete for languages is not part of the approved endpoint inventory yet; catalogue
+  changes are seeded. An admin surface can follow the guarded admin work.
+- P3-02 (frameworks and levels) needs **OD-CONT-01 (HSK version)** before Chinese levels can be seeded;
+  English CEFR, Japanese JLPT and Korean TOPIK levels can follow the PRD defaults.
+- The catalogue is read from the database on every request; caching belongs to P7.
+- KI-02 and F-01 are unchanged.
+
+Decisions required:
+- OD-CONT-01 (HSK framework version) before seeding Chinese levels in P3-02.
+
+Next task:
+- P3-02 Learning framework and level management.
 
 ## 14. Session Update Template
 

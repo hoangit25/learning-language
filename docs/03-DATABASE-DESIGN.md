@@ -218,3 +218,22 @@ Seed data:
   permission matrix (DEC-022) idempotently; the matrix is authoritative and stale mappings are removed.
 - The first administrator account is created by an operator command with environment-supplied
   credentials; it is not stored in the seed.
+
+## 9. Language Catalogue (P3-01)
+
+`languages` stores the four supported languages as reference data (migration
+`20261217091340_language_catalogue`).
+
+| Column | Type | Rules |
+|---|---|---|
+| `id` | uuid PK | `gen_random_uuid()` |
+| `code` | varchar(10) | unique (ISO 639-1/639-3) |
+| `name` | varchar(100) | English display name |
+| `native_name` | varchar(100) | Native display name |
+| `is_active` | boolean | default true; deactivation instead of soft delete |
+| `display_order` | integer | default 0; catalogue order |
+| `created_at` / `updated_at` | timestamptz(6) | UTC |
+
+Index `(is_active, display_order)`. Seeded values: `en` English/English, `ja` Japanese/日本語,
+`zh` Chinese/中文, `ko` Korean/한국어. Only active rows are exposed by the API; badge deactivation
+keeps historical references intact.
