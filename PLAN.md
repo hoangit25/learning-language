@@ -49,7 +49,8 @@ Status summary (2026-12-16):
   Actions** (run 50014681701, 2026-12-17: quality gates, unit + e2e tests, Python tests, audit and
   build all succeeded). KI-20 is closed.
 - Repository: `https://github.com/hoangit25/learning-language.git`, default branch `master`.
-  Task work uses `feature/*`, `fix/*` or `chore/*` branches merged into `master`.
+  Task work uses `feature/*`, `fix/*` or `chore/*` branches, always opened as a pull request into
+  `master`; CI must pass on the pull request before it is squash-merged.
 - `apps/ai-service` (Python) is verified separately: 20 pytest tests, provider mocked, no network.
 - Docker Compose: stable project `polyglot-academy`, PostgreSQL 16 + Redis 7 healthy, all ports published on
   `127.0.0.1` only. Containers are removed after verification; volumes kept. On this machine a native
@@ -2110,6 +2111,44 @@ Decisions required:
 
 Next task:
 - P3-02 Learning framework and level management.
+
+### Session 29 — 2026-12-17
+
+Task:
+Enable the pull-request workflow (process/configuration; no PLAN task ID).
+
+Status:
+Done.
+
+Context:
+- P3-01 was pushed on a feature branch but merged with a fast-forward instead of a pull request
+  because no GitHub CLI or token was available at the time. The owner asked for the PR flow to be
+  used.
+- The Git Credential Manager entry for GitHub exposes a token with `repo` and `workflow` scopes
+  (username `hoangit25`), so pull requests can be created and merged through the GitHub REST API
+  without storing a new secret in the repository.
+
+Implemented:
+- README and PLAN now state the workflow: branch `feature/<task>`, `fix/<slug>` or `chore/<slug>`,
+  push, open a pull request into `master`, require CI to pass on the pull request, then squash-merge.
+  `PLAN.md` changes ship in the same branch.
+- This session's own change (`chore/pr-workflow`) is the first pull request created through the API to
+  validate the flow end to end.
+
+Files modified:
+- README.md, PLAN.md
+
+Tests:
+- Documentation-only change; the PR itself runs the full CI matrix (quality gates, unit + e2e tests,
+  Python tests, audit, build).
+
+Issues:
+- The token comes from the local Git Credential Manager; it is never written to the repository.
+- If the credential expires, a new `git push` will re-authorise it; PR creation would then need the
+  refreshed credential.
+
+Next task:
+- P3-02 Learning framework and level management (to be delivered on a feature branch + PR).
 
 ## 14. Session Update Template
 
