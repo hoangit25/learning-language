@@ -136,6 +136,164 @@ const LANGUAGES = [
   { code: 'ko', name: 'Korean', nativeName: '한국어', displayOrder: 4 },
 ];
 
+interface SeedLevel {
+  code: string;
+  name: string;
+  displayOrder: number;
+}
+
+interface SeedVersion {
+  version: string;
+  name: string;
+  levels: SeedLevel[];
+}
+
+interface SeedFramework {
+  languageCode: string;
+  code: string;
+  name: string;
+  description: string;
+  versions: SeedVersion[];
+}
+
+function numberedLevels(
+  prefix: string,
+  codes: string[],
+  displayName: (code: string) => string
+): SeedLevel[] {
+  return codes.map((code, index) => ({
+    code: `${prefix}${code}`,
+    name: displayName(code),
+    displayOrder: index + 1,
+  }));
+}
+
+const CEFR_LEVELS: SeedLevel[] = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'].map((code, index) => ({
+  code,
+  name: code,
+  displayOrder: index + 1,
+}));
+
+const JLPT_LEVELS: SeedLevel[] = ['N5', 'N4', 'N3', 'N2', 'N1'].map((code, index) => ({
+  code,
+  name: code,
+  displayOrder: index + 1,
+}));
+
+const FRAMEWORKS: SeedFramework[] = [
+  {
+    languageCode: 'en',
+    code: 'CEFR',
+    name: 'Common European Framework of Reference',
+    description: 'CEFR proficiency levels A1 to C2.',
+    versions: [{ version: '2020', name: 'CEFR Companion Volume (2020)', levels: CEFR_LEVELS }],
+  },
+  {
+    languageCode: 'ja',
+    code: 'JLPT',
+    name: 'Japanese-Language Proficiency Test',
+    description: 'JLPT levels N5 (beginner) to N1 (advanced).',
+    versions: [{ version: '2010', name: 'JLPT current format (2010)', levels: JLPT_LEVELS }],
+  },
+  {
+    languageCode: 'zh',
+    code: 'HSK',
+    name: 'Hanyu Shuiping Kaoshi',
+    description: 'HSK 2.0 levels 1 to 6 (DEC-023).',
+    versions: [
+      {
+        version: '2.0',
+        name: 'HSK 2.0 (six levels)',
+        levels: numberedLevels('HSK', ['1', '2', '3', '4', '5', '6'], (code) => `HSK ${code}`),
+      },
+    ],
+  },
+  {
+    languageCode: 'ko',
+    code: 'TOPIK',
+    name: 'Test of Proficiency in Korean',
+    description: 'TOPIK levels 1 to 6 (TOPIK I levels 1-2, TOPIK II levels 3-6).',
+    versions: [
+      {
+        version: '2014',
+        name: 'TOPIK I/II format (2014)',
+        levels: numberedLevels('TOPIK', ['1', '2', '3', '4', '5', '6'], (code) => `TOPIK ${code}`),
+      },
+    ],
+  },
+];
+
+async function seedFrameworks(): Promise<{
+  frameworks: number;
+  versions: number;
+  levels: number;
+}> {
+  const languages = await prisma.language.findMany({ select: { id: true, code: true } });
+  const languageIds = new Map(languages.map((language) => [language.code, language.id] as const));
+
+  let frameworks = 0;
+  let versions = 0;
+  let levels = 0;
+
+  for (const framework of FRAMEWORKS) {
+    const languageId = languageIds.get(framework.languageCode);
+
+    if (!languageId) {
+      throw new Error(`Language "${framework.languageCode}" was not seeded.`);
+    }
+
+    const storedFramework = await prisma.learningFramework.upsert({
+      where: { languageId_code: { languageId, code: framework.code } },
+      update: { name: framework.name, description: framework.description },
+      create: {
+        languageId,
+        code: framework.code,
+        name: framework.name,
+        description: framework.description,
+      },
+      select: { id: true },
+    });
+    frameworks += 1;
+
+    for (const version of framework.versions) {
+      const storedVersion = await prisma.frameworkVersion.upsert({
+        where: {
+          frameworkId_version: { frameworkId: storedFramework.id, version: version.version },
+        },
+        update: { name: version.name },
+        create: {
+          frameworkId: storedFramework.id,
+          version: version.version,
+          name: version.name,
+        },
+        select: { id: true },
+      });
+      versions += 1;
+
+      for (const level of version.levels) {
+        await prisma.proficiencyLevel.upsert({
+          where: {
+            frameworkVersionId_code: {
+              frameworkVersionId: storedVersion.id,
+              code: level.code,
+            },
+          },
+          update: { name: level.name, displayOrder: level.displayOrder },
+          create: {
+            frameworkVersionId: storedVersion.id,
+            code: level.code,
+            name: level.name,
+            displayOrder: level.displayOrder,
+          },
+        });
+        levels += 1;
+      }
+    }
+  }
+
+  return { frameworks, versions, levels };
+}
+
 async function seedLanguages(): Promise<number> {
   for (const language of LANGUAGES) {
     await prisma.language.upsert({
@@ -157,9 +315,12 @@ async function main(): Promise<void> {
   const permissions = await seedPermissions();
   const mappings = await seedRolePermissions();
   const languages = await seedLanguages();
+  const catalogue = await seedFrameworks();
 
   console.log(
-    `Seeded ${roles} roles, ${permissions} permissions, ${mappings} role-permission mappings and ${languages} languages.`
+    `Seeded ${roles} roles, ${permissions} permissions, ${mappings} role-permission mappings, ` +
+      `${languages} languages, ${catalogue.frameworks} frameworks, ${catalogue.versions} versions ` +
+      `and ${catalogue.levels} levels.`
   );
 }
 

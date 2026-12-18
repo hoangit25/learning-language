@@ -43,6 +43,15 @@ Examples:
 
 Frameworks must support versions.
 
+Approved initial catalogue (DEC-023 for HSK):
+- English — CEFR `2020`: A1–C2.
+- Japanese — JLPT `2010`: N5–N1.
+- Chinese — HSK `2.0`: HSK 1–HSK 6.
+- Korean — TOPIK `2014`: TOPIK 1–TOPIK 6.
+
+Levels never appear without their framework version, so a new standard becomes a new version instead of
+overwriting existing levels.
+
 ## 4. Course
 
 A course should define:

@@ -453,6 +453,29 @@ Consequences:
 Affected documents:
 docs/05-AUTHORIZATION-RBAC.md section 2, docs/03-DATABASE-DESIGN.md section 8, PLAN.md.
 
+## DEC-023: HSK framework version — HSK 2.0 (levels 1–6)
+
+Status: APPROVED
+
+Date: 2026-12-17
+
+Approved by: Project owner (chat approval, 2026-12-17).
+
+Decision:
+- Chinese proficiency levels use **HSK 2.0** with six levels (HSK 1 to HSK 6) as the initial framework
+  version.
+- The framework version is stored explicitly in `framework_versions` (version `2.0`), so a future HSK 3.0
+  (nine levels) can be added without rewriting existing courses.
+- English uses CEFR (A1–C2), Japanese uses JLPT (N5–N1) and Korean uses TOPIK 1–6, as listed in the PRD.
+
+Consequences:
+- Course levels keep their framework version, so the six-level HSK mapping cannot silently change when a
+  new HSK standard is adopted.
+- Content created against HSK 1–6 remains valid until it is explicitly migrated.
+
+Affected documents:
+docs/17-OPEN-DECISIONS.md (OD-CONT-01), PRD.md section 4, docs/06-LEARNING-DOMAIN.md, PLAN.md.
+
 ## New Decision Template
 
 ### DEC-XXX: Title

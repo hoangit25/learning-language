@@ -161,6 +161,8 @@ The API keeps its own envelope and pagination types in `apps/api/src/common/`; a
 - `PATCH /api/v1/users/me` - update the authenticated profile (P2-11).
 - `GET /api/v1/languages` - list active languages (P3-01).
 - `GET /api/v1/languages/:id` - read one active language (P3-01).
+- `GET /api/v1/languages/:languageId/frameworks` - list active frameworks of a language (P3-02).
+- `GET /api/v1/frameworks/:id/levels` - read a framework with versions and levels (P3-02).
 
 #### POST /api/v1/auth/register
 
@@ -287,6 +289,34 @@ Language shape: `{ id, code, name, nativeName, displayOrder, isActive }`.
 
 Public. `id` must be a UUID (`VALIDATION_ERROR` for anything else). Only active rows are visible; an
 unknown or inactive id returns `RESOURCE_NOT_FOUND`.
+
+#### GET /api/v1/languages/:languageId/frameworks
+
+Public, paginated (`page`, `pageSize`). Returns the active frameworks of an active language, ordered by
+framework code. Framework shape: `{ id, code, name, description, isActive }`. An unknown or inactive
+language returns `RESOURCE_NOT_FOUND`.
+
+#### GET /api/v1/frameworks/:id/levels
+
+Public single resource. Returns the active framework with its active versions (ordered by `version`) and
+the active levels of each version (ordered by `displayOrder`):
+
+```json
+{
+  "id": "...",
+  "code": "CEFR",
+  "name": "Common European Framework of Reference",
+  "description": "CEFR proficiency levels A1 to C2.",
+  "isActive": true,
+  "versions": [
+    { "id": "...", "version": "2020", "name": "CEFR Companion Volume (2020)",
+      "levels": [{ "id": "...", "code": "A1", "name": "A1", "displayOrder": 1,
+                   "minScore": null, "maxScore": null, "isActive": true }] }
+  ]
+}
+```
+
+Unknown or inactive frameworks return `RESOURCE_NOT_FOUND`; a malformed id is `VALIDATION_ERROR`.
 
 Every other endpoint in this inventory is not implemented yet. This list is a proposed endpoint
 inventory, not permission to implement all endpoints immediately.
