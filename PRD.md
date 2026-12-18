@@ -99,6 +99,9 @@ Initial framework examples:
 - HSK levels.
 - HSK framework version must be recorded because the framework can change.
 
+Approved: HSK 2.0 with six levels (HSK 1–6), recorded as framework version `2.0` (DEC-023). A future
+HSK 3.0 version can be added as a new framework version without changing existing courses.
+
 ### Korean
 - TOPIK I
 - TOPIK II

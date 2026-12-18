@@ -1,0 +1,8 @@
+# Normalise line endings so Windows checkouts match Prettier (endOfLine: lf) and Linux CI.
+* text=auto eol=lf
+
+# Binary assets are never normalised.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.ico binary

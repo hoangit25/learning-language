@@ -9,7 +9,7 @@ Current phase: Phase 3 — Language and Content Management
 
 Overall status: IN PROGRESS
 
-Current task: P3-02
+Current task: P3-03
 
 Only one task may be actively implemented at a time.
 
@@ -43,7 +43,9 @@ Status summary (2026-12-16):
   auth lifecycle; unit suites stay at 183 API tests.
 - Phase 3: P3-01 DONE. `languages` catalogue (migration, seeded en/ja/zh/ko) with paginated public
   read endpoints; e2e suite now has 10 tests (4 catalogue + 6 auth).
-- `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm build` are green across all six JS workspaces (API: 193 Jest tests).
+- Phase 3: P3-02 DONE. Versioned frameworks/levels seeded (CEFR 2020, JLPT 2010, HSK 2.0, TOPIK 2014;
+  23 levels) with public read endpoints; HSK 2.0 approved as DEC-023 (OD-CONT-01 closed).
+- `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm build` are green across all six JS workspaces (API: 206 Jest tests; e2e 15).
 - Environment validation has exactly one schema (`packages/shared-config` -> compiled `dist/`); `apps/api` is a thin adapter (P1-11).
 - CI (`.github/workflows/ci.yml`) targets `master`, requires no secret, and is **verified on GitHub
   Actions** (run 50014681701, 2026-12-17: quality gates, unit + e2e tests, Python tests, audit and
@@ -120,7 +122,7 @@ Acceptance:
 ## 6. Phase 3 — Language and Content Management
 
 - [x] P3-01 Language management. (`languages` table + migration, seeded en/ja/zh/ko, paginated public `GET /languages` and `GET /languages/:id`, active-only filtering; unit + e2e verified)
-- [ ] P3-02 Learning framework and level management.
+- [x] P3-02 Learning framework and level management. (`learning_frameworks`/`framework_versions`/`proficiency_levels` + migration; seeded CEFR 2020 A1–C2, JLPT 2010 N5–N1, HSK 2.0 HSK1–6 (DEC-023), TOPIK 2014 1–6; public framework list and levels endpoints; unit + e2e verified)
 - [ ] P3-03 Category management.
 - [ ] P3-04 Course management.
 - [ ] P3-05 Course module management.
@@ -2149,6 +2151,70 @@ Issues:
 
 Next task:
 - P3-02 Learning framework and level management (to be delivered on a feature branch + PR).
+
+### Session 30 — 2026-12-17
+
+Task:
+P3-02 Learning framework and level management.
+
+Status:
+DONE.
+
+Implemented:
+- Owner approved HSK 2.0 (six levels) as DEC-023; OD-CONT-01 is APPROVED and PRD/docs/17 updated.
+- Prisma models + migration `20261218073329_learning_frameworks_levels`:
+  - `learning_frameworks` (language FK, code, name, description, isActive; unique language+code),
+  - `framework_versions` (framework FK, version, name, isActive; unique framework+version),
+  - `proficiency_levels` (version FK, code, name, description, displayOrder, score bounds, isActive;
+    unique version+code).
+  - Restrictive foreign keys protect historical course references; levels always reference a version so a
+    future HSK 3.0 is a new version instead of a rewrite.
+- Seed catalogue: CEFR `2020` A1–C2, JLPT `2010` N5–N1, HSK `2.0` HSK1–HSK6, TOPIK `2014` TOPIK1–TOPIK6
+  (4 frameworks, 4 versions, 23 levels), idempotent upserts.
+- Public read API:
+  - `GET /api/v1/languages/:languageId/frameworks` (paginated, active frameworks of an active language);
+  - `GET /api/v1/frameworks/:id/levels` (active framework with active versions and levels).
+  - Inactive languages/frameworks/versions/levels are hidden; unknown ids return `RESOURCE_NOT_FOUND`.
+- Tests: repository (language filter, pagination, nested version/level filters), service (pagination,
+  not-found paths), controller (envelopes, pagination meta, UUID validation, 404) and a real-database e2e
+  suite asserting the seeded CEFR/JLPT/HSK 2.0/TOPIK catalogues, inactive-level hiding and error paths.
+
+Files created:
+- apps/api/src/modules/frameworks/framework.types.ts, frameworks.repository.ts, frameworks.service.ts,
+  frameworks.controller.ts, frameworks.module.ts and the three spec files
+- apps/api/test/frameworks.e2e-spec.ts
+- apps/api/prisma/migrations/20261218073329_learning_frameworks_levels/migration.sql
+- .gitattributes (normalises line endings to LF so Windows checkouts match Prettier and Linux CI)
+
+Files modified:
+- apps/api/prisma/schema.prisma, apps/api/prisma/seed.ts, apps/api/src/app.module.ts,
+  docs/03-DATABASE-DESIGN.md, docs/04-API-SPECIFICATION.md, docs/06-LEARNING-DOMAIN.md,
+  docs/16-DECISION-LOG.md, docs/17-OPEN-DECISIONS.md, PRD.md, PLAN.md
+
+Files deleted:
+- none
+
+Tests (Windows 11, Node 22.23.4, pnpm 9.0.0, Docker PostgreSQL 16 on 5433):
+- Unit: `pnpm --filter @polyglot/api run test` -> **34 suites, 206 tests passed** (was 193).
+- E2E: `pnpm test:e2e` -> migrate deploy applied the new migration, seed reported "4 languages, 4
+  frameworks, 4 versions and 23 levels"; **3 suites / 15 tests passed** (5 framework + 4 language + 6
+  auth).
+- Integration: the developer database grew the three tables and the seeded levels match the approved
+  frameworks, including HSK `2.0` with HSK1–HSK6.
+- Root gates: typecheck, lint, format:check:code, tests and build all green.
+
+Issues:
+- Framework/level create/update/delete is not part of the approved endpoint inventory; catalogue changes
+  are seeded. An admin surface can follow the guarded admin work.
+- Courses, modules and lessons will reference these levels in P3-04 and later.
+- Markdown files were not auto-formatted (KI-02).
+- KI-02 and F-01 remain unchanged; F-01 must be fixed before P5-05.
+
+Decisions required:
+- None blocking P3-03 (Category management).
+
+Next task:
+- P3-03 Category management.
 
 ## 14. Session Update Template
 

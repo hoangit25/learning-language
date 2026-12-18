@@ -237,3 +237,24 @@ Seed data:
 Index `(is_active, display_order)`. Seeded values: `en` English/English, `ja` Japanese/日本語,
 `zh` Chinese/中文, `ko` Korean/한국어. Only active rows are exposed by the API; badge deactivation
 keeps historical references intact.
+
+## 10. Learning Frameworks and Levels (P3-02)
+
+Approved by DEC-023 (HSK 2.0). Implemented by migration
+`20261218073329_learning_frameworks_levels`.
+
+| Table | Purpose | Key rules |
+|---|---|---|
+| `learning_frameworks` | framework attached to one language (CEFR, JLPT, HSK, TOPIK) | unique (`language_id`, `code`); deleting a language is restricted |
+| `framework_versions` | version of a framework (CEFR 2020, JLPT 2010, HSK 2.0, TOPIK 2014) | unique (`framework_id`, `version`); deleting a framework is restricted |
+| `proficiency_levels` | level inside a framework version | unique (`framework_version_id`, `code`), `display_order`, optional score bounds; deleting a version is restricted |
+
+Seeded catalogue:
+- English — CEFR version `2020`: A1, A2, B1, B2, C1, C2 (6 levels).
+- Japanese — JLPT version `2010`: N5, N4, N3, N2, N1 (5 levels).
+- Chinese — HSK version `2.0`: HSK 1–HSK 6 (6 levels, DEC-023).
+- Korean — TOPIK version `2014`: TOPIK 1–TOPIK 6 (6 levels).
+
+Levels always reference a version, so adopting a new standard (e.g. HSK 3.0) is a new version row rather
+than a rewrite. Only active languages, frameworks, versions and levels are returned by the API, and
+restrictive deletion protects historical course references.

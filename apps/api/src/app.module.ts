@@ -4,6 +4,7 @@ import { ConfigModule } from '@nestjs/config';
 import { validateApiEnv } from './config/env.validation';
 import { AuthModule } from './modules/auth/auth.module';
 import { AuthorizationModule } from './modules/authorization/authorization.module';
+import { FrameworksModule } from './modules/frameworks/frameworks.module';
 import { HealthModule } from './modules/health/health.module';
 import { LanguagesModule } from './modules/languages/languages.module';
 import { UsersModule } from './modules/users/users.module';
@@ -22,6 +23,7 @@ import { PrismaModule } from './prisma/prisma.module';
     UsersModule,
     AuthModule,
     LanguagesModule,
+    FrameworksModule,
   ],
 })
 export class AppModule {}

@@ -82,7 +82,7 @@ The source documents remain authoritative for the exact wording and scope of eac
 
 | ID | Decision required | Status | Blocks | Source |
 |---|---|---|---|---|
-| OD-CONT-01 | HSK framework version | OPEN | P3-02 | PRD.md section 11, PLAN.md section 12 |
+| OD-CONT-01 | HSK framework version | APPROVED | ~~P3-02~~ | PRD.md section 4; resolved by DEC-023 (HSK 2.0, levels 1–6, 2026-12-17) |
 | OD-CONT-02 | Audio, TTS and STT providers | OPEN | P3-06 | PRD.md section 11, PLAN.md section 12 |
 | OD-CONT-03 | Object storage and CDN for lesson media | OPEN | P3-06, P8-01 | PRD.md section 11, PLAN.md section 12, docs/18-DEPLOYMENT-DESIGN.md section 9 |
 

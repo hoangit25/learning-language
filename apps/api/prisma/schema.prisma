@@ -145,7 +145,68 @@ model Language {
   createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
+  frameworks LearningFramework[]
+
   @@index([isActive, displayOrder])
   @@map("languages")
+}
+
+/// Proficiency framework for one language (CEFR, JLPT, HSK, TOPIK). Levels always belong to a
+/// version, so adopting a new standard (e.g. HSK 3.0) never rewrites existing courses (DEC-023).
+model LearningFramework {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  languageId  String   @map("language_id") @db.Uuid
+  code        String   @db.VarChar(20)
+  name        String   @db.VarChar(100)
+  description String?  @db.Text
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  language Language           @relation(fields: [languageId], references: [id], onDelete: Restrict)
+  versions FrameworkVersion[]
+
+  @@unique([languageId, code])
+  @@index([languageId, isActive])
+  @@map("learning_frameworks")
+}
+
+/// Version of a framework (CEFR 2020, JLPT 2010, HSK 2.0, TOPIK 2014).
+model FrameworkVersion {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  frameworkId String   @map("framework_id") @db.Uuid
+  version     String   @db.VarChar(50)
+  name        String?  @db.VarChar(100)
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  framework LearningFramework  @relation(fields: [frameworkId], references: [id], onDelete: Restrict)
+  levels    ProficiencyLevel[]
+
+  @@unique([frameworkId, version])
+  @@index([frameworkId, isActive])
+  @@map("framework_versions")
+}
+
+/// One proficiency level inside a framework version (A1, N5, HSK 3, TOPIK 4...).
+model ProficiencyLevel {
+  id                 String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  frameworkVersionId String   @map("framework_version_id") @db.Uuid
+  code               String   @db.VarChar(20)
+  name               String   @db.VarChar(100)
+  description        String?  @db.Text
+  displayOrder       Int      @default(0) @map("display_order")
+  minScore           Int?     @map("min_score")
+  maxScore           Int?     @map("max_score")
+  isActive           Boolean  @default(true) @map("is_active")
+  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  frameworkVersion FrameworkVersion @relation(fields: [frameworkVersionId], references: [id], onDelete: Restrict)
+
+  @@unique([frameworkVersionId, code])
+  @@index([frameworkVersionId, displayOrder])
+  @@map("proficiency_levels")
 }
 
