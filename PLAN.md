@@ -9,7 +9,7 @@ Current phase: Phase 3 — Language and Content Management
 
 Overall status: IN PROGRESS
 
-Current task: P3-04
+Current task: P3-05
 
 Only one task may be actively implemented at a time.
 
@@ -47,7 +47,9 @@ Status summary (2026-12-16):
   23 levels) with public read endpoints; HSK 2.0 approved as DEC-023 (OD-CONT-01 closed).
 - Phase 3: P3-03 DONE. `course_categories` hierarchy seeded with a demo catalogue (14 rows) and exposed
   as an active-only tree per language.
-- `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm build` are green across all six JS workspaces (API: 216 Jest tests; e2e 18).
+- Phase 3: P3-04 DONE. `courses` model with lifecycle enum + CHECK constraints, guarded admin create/update
+  (DRAFT-only), reference and pricing validation; ARCHIVED semantics approved as DEC-024 (OD-PROD-04 closed).
+- `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm build` are green across all six JS workspaces (API: 232 Jest tests; e2e 23).
 - Environment validation has exactly one schema (`packages/shared-config` -> compiled `dist/`); `apps/api` is a thin adapter (P1-11).
 - CI (`.github/workflows/ci.yml`) targets `master`, requires no secret, and is **verified on GitHub
   Actions** (run 50014681701, 2026-12-17: quality gates, unit + e2e tests, Python tests, audit and
@@ -126,7 +128,7 @@ Acceptance:
 - [x] P3-01 Language management. (`languages` table + migration, seeded en/ja/zh/ko, paginated public `GET /languages` and `GET /languages/:id`, active-only filtering; unit + e2e verified)
 - [x] P3-02 Learning framework and level management. (`learning_frameworks`/`framework_versions`/`proficiency_levels` + migration; seeded CEFR 2020 A1–C2, JLPT 2010 N5–N1, HSK 2.0 HSK1–6 (DEC-023), TOPIK 2014 1–6; public framework list and levels endpoints; unit + e2e verified)
 - [x] P3-03 Category management. (`course_categories` self-referencing hierarchy + migration; 14 seeded demo categories per language; public active-only tree endpoint with orphan-safe building; unit + e2e verified)
-- [ ] P3-04 Course management.
+- [x] P3-04 Course management. (`courses` model + `course_status` enum + migration with CHECK constraints; guarded admin create/update with language/category/level and pricing validation, DRAFT-only edits; ARCHIVED semantics DEC-024; unit + e2e verified)
 - [ ] P3-05 Course module management.
 - [ ] P3-06 Lesson management.
 - [ ] P3-07 Vocabulary management.
@@ -2275,6 +2277,67 @@ Decisions required:
 
 Next task:
 - P3-04 Course management.
+
+### Session 32 — 2026-12-17
+
+Task:
+P3-04 Course management.
+
+Status:
+DONE.
+
+Implemented:
+- Owner approved ARCHIVED semantics as DEC-024 (OD-PROD-04 is APPROVED): archived courses leave the
+  catalogue, refuse new enrollments, and keep existing enrollments learning; history is never deleted.
+- Prisma `Course` model + `CourseStatus` enum + migration `20261222164911_courses`:
+  language/category/level foreign keys (RESTRICT), unique `(language_id, slug)`, price in integer VND,
+  lifecycle default DRAFT, version, publication timestamp, text[] objectives/prerequisites, indexes for
+  catalogue queries. Hand-added CHECK constraints (`price_vnd >= 0`, `estimated_hours` null or `>= 0`,
+  `version >= 1`) because Prisma cannot express them.
+- Guarded admin API (first real use of the P2-10 guards):
+  - `POST /api/v1/admin/courses` (`course.create`) creates a DRAFT course;
+  - `PATCH /api/v1/admin/courses/:id` (`course.update`) edits only DRAFT courses.
+  - Validates active language, category/level membership of that language, slug pattern, free/paid price
+    rules and the 1–20 objective bounds; duplicate slugs map to `RESOURCE_CONFLICT`.
+- Tests: repository (reference queries, P2002 mapping, unexpected errors), service (defaults, reference and
+  price validation, DRAFT-only rule, nullable clears), controller (normalisation, DTO validation, 404/409
+  mapping) and a real-database e2e suite with a CONTENT_EDITOR account and a STUDENT account covering
+  201/409/400/401/403, DRAFT update, and PUBLISHED/ARCHIVED refusal.
+
+Files created:
+- apps/api/src/modules/courses/course.types.ts, courses.repository.ts, courses.service.ts,
+  courses.controller.ts, courses.module.ts, dto/course.dto.ts and the three spec files
+- apps/api/test/courses.e2e-spec.ts
+- apps/api/prisma/migrations/20261222164911_courses/migration.sql
+
+Files modified:
+- apps/api/prisma/schema.prisma, apps/api/src/app.module.ts,
+  docs/03-DATABASE-DESIGN.md, docs/04-API-SPECIFICATION.md, docs/07-CONTENT-CMS-WORKFLOW.md,
+  docs/16-DECISION-LOG.md, docs/17-OPEN-DECISIONS.md, PLAN.md
+
+Files deleted:
+- none
+
+Tests (Windows 11, Node 22.23.4, pnpm 9.0.0, Docker PostgreSQL 16 on 5433):
+- Unit: `pnpm --filter @polyglot/api run test` -> **40 suites, 232 tests passed** (was 216).
+- E2E: `pnpm test:e2e` -> **5 suites / 23 tests passed** (5 courses + 3 categories + 5 frameworks +
+  4 languages + 6 auth) against the freshly migrated test database.
+- Integration: CHECK constraints applied to the developer database and the migration file; the e2e run
+  created/mutated/removed its own course records.
+- Root gates: typecheck, lint, format:check:code, tests and build all green.
+
+Issues:
+- The public catalogue, review workflow and publication transitions are P4-01/P3-10/P3-11; this task only
+  covers authoring.
+- Course thumbnails reference URLs; object storage/CDN is OD-CONT-03 and still open.
+- `priceVnd` is validated in the API and by CHECK constraints; no payment integration yet (P6).
+- KI-02 and F-01 remain unchanged; F-01 must be fixed before P5-05.
+
+Decisions required:
+- None blocking P3-05 (Course module management).
+
+Next task:
+- P3-05 Course module management.
 
 ## 14. Session Update Template
 

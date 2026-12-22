@@ -147,6 +147,7 @@ model Language {
 
   frameworks LearningFramework[]
   categories CourseCategory[]
+  courses    Course[]
 
   @@index([isActive, displayOrder])
   @@map("languages")
@@ -205,6 +206,7 @@ model ProficiencyLevel {
   updatedAt          DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   frameworkVersion FrameworkVersion @relation(fields: [frameworkVersionId], references: [id], onDelete: Restrict)
+  courses          Course[]
 
   @@unique([frameworkVersionId, code])
   @@index([frameworkVersionId, displayOrder])
@@ -228,10 +230,57 @@ model CourseCategory {
   language Language         @relation(fields: [languageId], references: [id], onDelete: Restrict)
   parent   CourseCategory?  @relation("CategoryHierarchy", fields: [parentId], references: [id], onDelete: Restrict)
   children CourseCategory[] @relation("CategoryHierarchy")
+  courses  Course[]
 
   @@unique([languageId, slug])
   @@index([languageId, isActive, displayOrder])
   @@index([parentId])
   @@map("course_categories")
+}
+
+/// Course lifecycle (DEC-024). ARCHIVED hides the course and blocks new enrollments while
+/// existing enrollments keep learning.
+enum CourseStatus {
+  DRAFT
+  IN_REVIEW
+  APPROVED
+  PUBLISHED
+  ARCHIVED
+
+  @@map("course_status")
+}
+
+/// Course owned by the catalogue (P3-04). Only DRAFT courses are editable by authors;
+/// review/publication transitions belong to P3-10/P3-11.
+model Course {
+  id                 String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  languageId         String       @map("language_id") @db.Uuid
+  categoryId         String?      @map("category_id") @db.Uuid
+  levelId            String?      @map("level_id") @db.Uuid
+  title              String       @db.VarChar(200)
+  slug               String       @db.VarChar(200)
+  description        String       @db.Text
+  shortDescription   String?      @map("short_description") @db.VarChar(300)
+  thumbnailUrl       String?      @map("thumbnail_url") @db.VarChar(500)
+  status             CourseStatus @default(DRAFT)
+  isFree             Boolean      @default(false) @map("is_free")
+  priceVnd           Int          @default(0) @map("price_vnd")
+  estimatedHours     Int?         @map("estimated_hours")
+  learningObjectives String[]     @map("learning_objectives")
+  prerequisites      String[]     @default([])
+  publishedAt        DateTime?    @map("published_at") @db.Timestamptz(6)
+  version            Int          @default(1)
+  createdAt          DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  language Language          @relation(fields: [languageId], references: [id], onDelete: Restrict)
+  category CourseCategory?   @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  level    ProficiencyLevel? @relation(fields: [levelId], references: [id], onDelete: Restrict)
+
+  @@unique([languageId, slug])
+  @@index([languageId, status])
+  @@index([categoryId])
+  @@index([levelId])
+  @@map("courses")
 }
 

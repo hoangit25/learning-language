@@ -280,3 +280,37 @@ Indexes: `(language_id, is_active, display_order)` and `parent_id`.
 Seeded demo catalogue (14 rows): each language has General, Business and Exam/Target preparation
 categories; English Exam Preparation has IELTS and TOEFL children. Only active categories are exposed.
 A child whose parent is inactive is surfaced as a root instead of being silently dropped.
+
+## 12. Courses (P3-04)
+
+Implemented by migration `20261222164911_courses`. Lifecycle states are the `course_status` enum
+(`DRAFT`, `IN_REVIEW`, `APPROVED`, `PUBLISHED`, `ARCHIVED`), with ARCHIVED semantics approved by DEC-024.
+
+| Column | Type | Rules |
+|---|---|---|
+| `id` | uuid PK | `gen_random_uuid()` |
+| `language_id` | uuid FK → `languages` | RESTRICT |
+| `category_id` | uuid FK → `course_categories` | RESTRICT, nullable |
+| `level_id` | uuid FK → `proficiency_levels` | RESTRICT, nullable |
+| `title` | varchar(200) | required |
+| `slug` | varchar(200) | required, unique per language |
+| `description` | text | required |
+| `short_description` | varchar(300) | nullable |
+| `thumbnail_url` | varchar(500) | nullable |
+| `status` | `course_status` | default DRAFT |
+| `is_free` | boolean | default false |
+| `price_vnd` | integer | default 0; CHECK `>= 0` |
+| `estimated_hours` | integer | nullable; CHECK null or `>= 0` |
+| `learning_objectives` | text[] | required (validated 1–20 entries) |
+| `prerequisites` | text[] | default empty; max 20 entries |
+| `published_at` | timestamptz(6) | nullable; set by the publication workflow (P3-11) |
+| `version` | integer | default 1; CHECK `>= 1` |
+| `created_at` / `updated_at` | timestamptz(6) | UTC |
+
+Indexes: unique `(language_id, slug)`, `(language_id, status)`, `category_id`, `level_id`.
+
+Rules:
+- A course must reference an active language; its category and level must belong to that language.
+- Free courses have `price_vnd = 0`; paid courses require `price_vnd > 0`.
+- Only DRAFT courses accept author edits. ARCHIVED courses are hidden from the catalogue, refuse new
+  enrollments, and keep existing enrollments usable (DEC-024).
