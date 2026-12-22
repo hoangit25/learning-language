@@ -9,7 +9,7 @@ Current phase: Phase 3 — Language and Content Management
 
 Overall status: IN PROGRESS
 
-Current task: P3-03
+Current task: P3-04
 
 Only one task may be actively implemented at a time.
 
@@ -45,7 +45,9 @@ Status summary (2026-12-16):
   read endpoints; e2e suite now has 10 tests (4 catalogue + 6 auth).
 - Phase 3: P3-02 DONE. Versioned frameworks/levels seeded (CEFR 2020, JLPT 2010, HSK 2.0, TOPIK 2014;
   23 levels) with public read endpoints; HSK 2.0 approved as DEC-023 (OD-CONT-01 closed).
-- `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm build` are green across all six JS workspaces (API: 206 Jest tests; e2e 15).
+- Phase 3: P3-03 DONE. `course_categories` hierarchy seeded with a demo catalogue (14 rows) and exposed
+  as an active-only tree per language.
+- `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm build` are green across all six JS workspaces (API: 216 Jest tests; e2e 18).
 - Environment validation has exactly one schema (`packages/shared-config` -> compiled `dist/`); `apps/api` is a thin adapter (P1-11).
 - CI (`.github/workflows/ci.yml`) targets `master`, requires no secret, and is **verified on GitHub
   Actions** (run 50014681701, 2026-12-17: quality gates, unit + e2e tests, Python tests, audit and
@@ -123,7 +125,7 @@ Acceptance:
 
 - [x] P3-01 Language management. (`languages` table + migration, seeded en/ja/zh/ko, paginated public `GET /languages` and `GET /languages/:id`, active-only filtering; unit + e2e verified)
 - [x] P3-02 Learning framework and level management. (`learning_frameworks`/`framework_versions`/`proficiency_levels` + migration; seeded CEFR 2020 A1–C2, JLPT 2010 N5–N1, HSK 2.0 HSK1–6 (DEC-023), TOPIK 2014 1–6; public framework list and levels endpoints; unit + e2e verified)
-- [ ] P3-03 Category management.
+- [x] P3-03 Category management. (`course_categories` self-referencing hierarchy + migration; 14 seeded demo categories per language; public active-only tree endpoint with orphan-safe building; unit + e2e verified)
 - [ ] P3-04 Course management.
 - [ ] P3-05 Course module management.
 - [ ] P3-06 Lesson management.
@@ -2215,6 +2217,64 @@ Decisions required:
 
 Next task:
 - P3-03 Category management.
+
+### Session 31 — 2026-12-17
+
+Task:
+P3-03 Category management.
+
+Status:
+DONE.
+
+Implemented:
+- Prisma `CourseCategory` model and migration `20261222152640_course_categories`: language FK, nullable
+  self-referencing `parent_id`, unique `(language_id, slug)`, `display_order`, `is_active`, UTC
+  timestamps, indexes `(language_id, is_active, display_order)` and `parent_id`. Restrictive foreign keys
+  protect course references; reference data uses `isActive` instead of soft delete.
+- Seed demo catalogue (14 rows): General, Business and Exam/Target preparation for each language, with
+  IELTS and TOEFL children under English "Exam Preparation"; idempotent upserts.
+- Public API `GET /api/v1/languages/:languageId/categories`: active-only category tree, ordered by
+  display order then name. The tree builder is orphan-safe (a child whose parent is inactive becomes a
+  root instead of disappearing) and is unit-tested independently.
+- Module registered in `AppModule`; unknown/inactive languages return `RESOURCE_NOT_FOUND`, malformed ids
+  `VALIDATION_ERROR`.
+- Tests: repository, tree builder + service, controller and a real-database e2e suite (English tree with
+  children, Japanese flat tree, inactive hiding, unknown language and malformed id).
+
+Files created:
+- apps/api/src/modules/categories/category.types.ts, categories.repository.ts, categories.service.ts,
+  categories.controller.ts, categories.module.ts and the three spec files
+- apps/api/test/categories.e2e-spec.ts
+- apps/api/prisma/migrations/20261222152640_course_categories/migration.sql
+
+Files modified:
+- apps/api/prisma/schema.prisma, apps/api/prisma/seed.ts, apps/api/src/app.module.ts,
+  docs/03-DATABASE-DESIGN.md, docs/04-API-SPECIFICATION.md, PLAN.md
+
+Files deleted:
+- none
+
+Tests (Windows 11, Node 22.23.4, pnpm 9.0.0, Docker PostgreSQL 16 on 5433):
+- Unit: `pnpm --filter @polyglot/api run test` -> **37 suites, 216 tests passed** (was 206).
+- E2E: `pnpm test:e2e` -> migrate deploy + seed ("... and 14 categories"); **4 suites / 18 tests passed**
+  (3 categories + 5 frameworks + 4 languages + 6 auth).
+- Integration: the developer database contains the 14 seeded categories; English "Exam Preparation" has
+  IELTS and TOEFL children; an inactive category is hidden from the tree.
+- Root gates: typecheck, lint, format:check:code, tests and build all green.
+
+Issues:
+- Category create/update/delete is not part of the approved endpoint inventory; catalogue changes are
+  seeded. An admin surface will follow the guarded admin work.
+- Courses will reference these categories in P3-04.
+- OD-PROD-04 (`ARCHIVED` content lifecycle semantics) is still open and will be needed for the course
+  status model in P3-04.
+- KI-02 and F-01 remain unchanged; F-01 must be fixed before P5-05.
+
+Decisions required:
+- OD-PROD-04 before implementing the `ARCHIVED` course state (P3-04).
+
+Next task:
+- P3-04 Course management.
 
 ## 14. Session Update Template
 

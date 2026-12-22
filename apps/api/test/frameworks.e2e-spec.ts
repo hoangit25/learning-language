@@ -13,11 +13,6 @@ interface EnvelopeBody {
   meta: { pagination?: Record<string, number> };
 }
 
-interface LanguageItem {
-  id: string;
-  code: string;
-}
-
 interface FrameworkItem {
   id: string;
   code: string;

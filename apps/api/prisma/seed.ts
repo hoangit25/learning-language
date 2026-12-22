@@ -310,17 +310,108 @@ async function seedLanguages(): Promise<number> {
   return LANGUAGES.length;
 }
 
+interface SeedCategory {
+  slug: string;
+  name: string;
+  displayOrder: number;
+  children?: Array<{ slug: string; name: string; displayOrder: number }>;
+}
+
+const CATEGORIES: Record<string, SeedCategory[]> = {
+  en: [
+    { slug: 'general-english', name: 'General English', displayOrder: 1 },
+    { slug: 'business-english', name: 'Business English', displayOrder: 2 },
+    {
+      slug: 'exam-preparation',
+      name: 'Exam Preparation',
+      displayOrder: 3,
+      children: [
+        { slug: 'ielts', name: 'IELTS', displayOrder: 1 },
+        { slug: 'toefl', name: 'TOEFL', displayOrder: 2 },
+      ],
+    },
+  ],
+  ja: [
+    { slug: 'general-japanese', name: 'General Japanese', displayOrder: 1 },
+    { slug: 'business-japanese', name: 'Business Japanese', displayOrder: 2 },
+    { slug: 'jlpt-preparation', name: 'JLPT Preparation', displayOrder: 3 },
+  ],
+  zh: [
+    { slug: 'general-chinese', name: 'General Chinese', displayOrder: 1 },
+    { slug: 'business-chinese', name: 'Business Chinese', displayOrder: 2 },
+    { slug: 'hsk-preparation', name: 'HSK Preparation', displayOrder: 3 },
+  ],
+  ko: [
+    { slug: 'general-korean', name: 'General Korean', displayOrder: 1 },
+    { slug: 'business-korean', name: 'Business Korean', displayOrder: 2 },
+    { slug: 'topik-preparation', name: 'TOPIK Preparation', displayOrder: 3 },
+  ],
+};
+
+async function seedCategories(): Promise<number> {
+  const languages = await prisma.language.findMany({ select: { id: true, code: true } });
+  const languageIds = new Map(languages.map((language) => [language.code, language.id] as const));
+
+  let total = 0;
+
+  for (const [languageCode, categories] of Object.entries(CATEGORIES)) {
+    const languageId = languageIds.get(languageCode);
+
+    if (!languageId) {
+      throw new Error(`Language "${languageCode}" was not seeded.`);
+    }
+
+    for (const category of categories) {
+      const parent = await prisma.courseCategory.upsert({
+        where: { languageId_slug: { languageId, slug: category.slug } },
+        update: { name: category.name, displayOrder: category.displayOrder, parentId: null },
+        create: {
+          languageId,
+          slug: category.slug,
+          name: category.name,
+          displayOrder: category.displayOrder,
+          parentId: null,
+        },
+        select: { id: true },
+      });
+      total += 1;
+
+      for (const child of category.children ?? []) {
+        await prisma.courseCategory.upsert({
+          where: { languageId_slug: { languageId, slug: child.slug } },
+          update: {
+            name: child.name,
+            displayOrder: child.displayOrder,
+            parentId: parent.id,
+          },
+          create: {
+            languageId,
+            slug: child.slug,
+            name: child.name,
+            displayOrder: child.displayOrder,
+            parentId: parent.id,
+          },
+        });
+        total += 1;
+      }
+    }
+  }
+
+  return total;
+}
+
 async function main(): Promise<void> {
   const roles = await seedRoles();
   const permissions = await seedPermissions();
   const mappings = await seedRolePermissions();
   const languages = await seedLanguages();
   const catalogue = await seedFrameworks();
+  const categories = await seedCategories();
 
   console.log(
     `Seeded ${roles} roles, ${permissions} permissions, ${mappings} role-permission mappings, ` +
-      `${languages} languages, ${catalogue.frameworks} frameworks, ${catalogue.versions} versions ` +
-      `and ${catalogue.levels} levels.`
+      `${languages} languages, ${catalogue.frameworks} frameworks, ${catalogue.versions} versions, ` +
+      `${catalogue.levels} levels and ${categories} categories.`
   );
 }
 

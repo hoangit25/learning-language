@@ -163,6 +163,7 @@ The API keeps its own envelope and pagination types in `apps/api/src/common/`; a
 - `GET /api/v1/languages/:id` - read one active language (P3-01).
 - `GET /api/v1/languages/:languageId/frameworks` - list active frameworks of a language (P3-02).
 - `GET /api/v1/frameworks/:id/levels` - read a framework with versions and levels (P3-02).
+- `GET /api/v1/languages/:languageId/categories` - read the active category tree of a language (P3-03).
 
 #### POST /api/v1/auth/register
 
@@ -317,6 +318,32 @@ the active levels of each version (ordered by `displayOrder`):
 ```
 
 Unknown or inactive frameworks return `RESOURCE_NOT_FOUND`; a malformed id is `VALIDATION_ERROR`.
+
+#### GET /api/v1/languages/:languageId/categories
+
+Public, bounded reference data (not paginated, like the framework-level read). Returns the active
+category tree of an active language, ordered by `displayOrder` then `name`; children are nested:
+
+```json
+[
+  {
+    "id": "...",
+    "parentId": null,
+    "name": "Exam Preparation",
+    "slug": "exam-preparation",
+    "description": null,
+    "displayOrder": 3,
+    "isActive": true,
+    "children": [
+      { "id": "...", "parentId": "...", "name": "IELTS", "slug": "ielts",
+        "description": null, "displayOrder": 1, "isActive": true, "children": [] }
+    ]
+  }
+]
+```
+
+Inactive categories are omitted. A child whose parent is inactive appears as a root so it is never lost.
+An unknown or inactive language returns `RESOURCE_NOT_FOUND`; a malformed id is `VALIDATION_ERROR`.
 
 Every other endpoint in this inventory is not implemented yet. This list is a proposed endpoint
 inventory, not permission to implement all endpoints immediately.
