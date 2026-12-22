@@ -146,6 +146,7 @@ model Language {
   updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   frameworks LearningFramework[]
+  categories CourseCategory[]
 
   @@index([isActive, displayOrder])
   @@map("languages")
@@ -208,5 +209,29 @@ model ProficiencyLevel {
   @@unique([frameworkVersionId, code])
   @@index([frameworkVersionId, displayOrder])
   @@map("proficiency_levels")
+}
+
+/// Course category per language (P3-03). Self-referencing hierarchy; `slug` is unique per
+/// language. Reference data uses `isActive`; restrictive deletes protect course references.
+model CourseCategory {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  languageId   String   @map("language_id") @db.Uuid
+  parentId     String?  @map("parent_id") @db.Uuid
+  name         String   @db.VarChar(100)
+  slug         String   @db.VarChar(120)
+  description  String?  @db.Text
+  displayOrder Int      @default(0) @map("display_order")
+  isActive     Boolean  @default(true) @map("is_active")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  language Language         @relation(fields: [languageId], references: [id], onDelete: Restrict)
+  parent   CourseCategory?  @relation("CategoryHierarchy", fields: [parentId], references: [id], onDelete: Restrict)
+  children CourseCategory[] @relation("CategoryHierarchy")
+
+  @@unique([languageId, slug])
+  @@index([languageId, isActive, displayOrder])
+  @@index([parentId])
+  @@map("course_categories")
 }
 

@@ -258,3 +258,25 @@ Seeded catalogue:
 Levels always reference a version, so adopting a new standard (e.g. HSK 3.0) is a new version row rather
 than a rewrite. Only active languages, frameworks, versions and levels are returned by the API, and
 restrictive deletion protects historical course references.
+
+## 11. Course Categories (P3-03)
+
+Implemented by migration `20261222152640_course_categories`.
+
+| Column | Type | Rules |
+|---|---|---|
+| `id` | uuid PK | `gen_random_uuid()` |
+| `language_id` | uuid FK → `languages` | RESTRICT |
+| `parent_id` | uuid FK → `course_categories` (self) | RESTRICT, nullable; hierarchy |
+| `name` | varchar(100) | display name |
+| `slug` | varchar(120) | unique per language (`language_id`, `slug`) |
+| `description` | text | nullable |
+| `display_order` | integer | default 0 |
+| `is_active` | boolean | default true; deactivation instead of soft delete |
+| `created_at` / `updated_at` | timestamptz(6) | UTC |
+
+Indexes: `(language_id, is_active, display_order)` and `parent_id`.
+
+Seeded demo catalogue (14 rows): each language has General, Business and Exam/Target preparation
+categories; English Exam Preparation has IELTS and TOEFL children. Only active categories are exposed.
+A child whose parent is inactive is surfaced as a root instead of being silently dropped.
