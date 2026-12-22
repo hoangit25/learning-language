@@ -34,6 +34,13 @@ PUBLISHED
 
 Additional states such as ARCHIVED may be introduced only after their semantics are defined.
 
+ARCHIVED is approved by DEC-024: the course is hidden from the catalogue, new enrollments are refused,
+and learners who enrolled before archiving keep full access and can continue learning. Archiving never
+deletes content, achievements or enrollment history.
+
+Only DRAFT courses accept author edits; review and publication transitions are separate operations
+(P3-10/P3-11).
+
 ## 4. Rules
 
 - Draft content is private to authorized staff.

@@ -164,6 +164,8 @@ The API keeps its own envelope and pagination types in `apps/api/src/common/`; a
 - `GET /api/v1/languages/:languageId/frameworks` - list active frameworks of a language (P3-02).
 - `GET /api/v1/frameworks/:id/levels` - read a framework with versions and levels (P3-02).
 - `GET /api/v1/languages/:languageId/categories` - read the active category tree of a language (P3-03).
+- `POST /api/v1/admin/courses` - create a DRAFT course (P3-04).
+- `PATCH /api/v1/admin/courses/:id` - update a DRAFT course (P3-04).
 
 #### POST /api/v1/auth/register
 
@@ -344,6 +346,28 @@ category tree of an active language, ordered by `displayOrder` then `name`; chil
 
 Inactive categories are omitted. A child whose parent is inactive appears as a root so it is never lost.
 An unknown or inactive language returns `RESOURCE_NOT_FOUND`; a malformed id is `VALIDATION_ERROR`.
+
+#### POST /api/v1/admin/courses
+
+Requires `Authorization: Bearer <access token>` and the `course.create` permission
+(`CONTENT_EDITOR`, `ADMIN`, `SUPER_ADMIN`). Creates a **DRAFT** course.
+
+Body: `languageId`, optional `categoryId`/`levelId`, `title`, `slug` (lowercase words joined by hyphens),
+`description`, optional `shortDescription`/`thumbnailUrl`/`estimatedHours`, `isFree`, optional
+`priceVnd`, and 1–20 `learningObjectives` (optional `prerequisites`).
+
+Rules: the language must be active; category and level must belong to that language; free courses require
+`priceVnd = 0` and paid courses require `priceVnd > 0`; the slug is unique per language.
+
+Errors: `400 VALIDATION_ERROR` with `details[]`, `401 AUTHENTICATION_REQUIRED`, `403 PERMISSION_DENIED`,
+`409 RESOURCE_CONFLICT` for a duplicate slug. Success is `201` with the course record.
+
+#### PATCH /api/v1/admin/courses/:id
+
+Requires the `course.update` permission. Only `DRAFT` courses can be edited; any other status returns
+`409 RESOURCE_CONFLICT` (review/publication transitions belong to P3-10/P3-11). Editable fields are the
+same as creation except `languageId` and `status`; sending `categoryId: null` or `levelId: null` clears
+the reference. An unknown id returns `RESOURCE_NOT_FOUND`.
 
 Every other endpoint in this inventory is not implemented yet. This list is a proposed endpoint
 inventory, not permission to implement all endpoints immediately.

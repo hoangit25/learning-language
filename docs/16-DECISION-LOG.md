@@ -476,6 +476,33 @@ Consequences:
 Affected documents:
 docs/17-OPEN-DECISIONS.md (OD-CONT-01), PRD.md section 4, docs/06-LEARNING-DOMAIN.md, PLAN.md.
 
+## DEC-024: ARCHIVED course lifecycle semantics
+
+Status: APPROVED
+
+Date: 2026-12-17
+
+Approved by: Project owner (chat approval, 2026-12-17).
+
+Decision:
+- Course lifecycle states are `DRAFT`, `IN_REVIEW`, `APPROVED`, `PUBLISHED` and `ARCHIVED`.
+- `ARCHIVED` means:
+  - the course is hidden from the public catalogue;
+  - new enrollments are not allowed;
+  - learners who enrolled before archiving keep full access and can continue learning normally.
+- Archiving does not delete content, achievements or enrollment history.
+- Only `DRAFT` courses are editable by content authors; `IN_REVIEW`, `APPROVED`, `PUBLISHED` and
+  `ARCHIVED` reject general edits (workflow transitions belong to P3-10/P3-11).
+
+Consequences:
+- The catalogue query (P4-01) filters `status = PUBLISHED` only.
+- Enrollment (P4-03) refuses archived courses for new learners but keeps existing enrollments usable.
+- The status transition API and review workflow are implemented in P3-10/P3-11.
+
+Affected documents:
+docs/07-CONTENT-CMS-WORKFLOW.md section 3, docs/03-DATABASE-DESIGN.md, docs/17-OPEN-DECISIONS.md
+(OD-PROD-04), PRD.md section 11, PLAN.md.
+
 ## New Decision Template
 
 ### DEC-XXX: Title
