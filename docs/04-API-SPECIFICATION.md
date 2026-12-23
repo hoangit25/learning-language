@@ -166,6 +166,8 @@ The API keeps its own envelope and pagination types in `apps/api/src/common/`; a
 - `GET /api/v1/languages/:languageId/categories` - read the active category tree of a language (P3-03).
 - `POST /api/v1/admin/courses` - create a DRAFT course (P3-04).
 - `PATCH /api/v1/admin/courses/:id` - update a DRAFT course (P3-04).
+- `POST /api/v1/admin/courses/:courseId/modules` - add a module to a DRAFT course (P3-05).
+- `PATCH /api/v1/admin/modules/:id` - update a module of a DRAFT course (P3-05).
 
 #### POST /api/v1/auth/register
 
@@ -368,6 +370,18 @@ Requires the `course.update` permission. Only `DRAFT` courses can be edited; any
 `409 RESOURCE_CONFLICT` (review/publication transitions belong to P3-10/P3-11). Editable fields are the
 same as creation except `languageId` and `status`; sending `categoryId: null` or `levelId: null` clears
 the reference. An unknown id returns `RESOURCE_NOT_FOUND`.
+
+#### POST /api/v1/admin/courses/:courseId/modules
+
+Requires `course.update`. Adds a module (`title` 1–200, optional `description` ≤5000 and
+`displayOrder` ≥0) to a **DRAFT** course. An unknown course is `RESOURCE_NOT_FOUND`; a non-DRAFT course is
+`RESOURCE_CONFLICT`. Returns `201` with the module record (`isPublished` starts as `false`).
+
+#### PATCH /api/v1/admin/modules/:id
+
+Requires `course.update`. Updates `title`, `description` and/or `displayOrder` while the parent course is
+`DRAFT`; published or archived courses return `RESOURCE_CONFLICT` (DEC-024). An unknown module returns
+`RESOURCE_NOT_FOUND`.
 
 Every other endpoint in this inventory is not implemented yet. This list is a proposed endpoint
 inventory, not permission to implement all endpoints immediately.

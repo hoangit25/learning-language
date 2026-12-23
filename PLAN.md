@@ -9,7 +9,7 @@ Current phase: Phase 3 — Language and Content Management
 
 Overall status: IN PROGRESS
 
-Current task: P3-05
+Current task: P3-06
 
 Only one task may be actively implemented at a time.
 
@@ -49,7 +49,9 @@ Status summary (2026-12-16):
   as an active-only tree per language.
 - Phase 3: P3-04 DONE. `courses` model with lifecycle enum + CHECK constraints, guarded admin create/update
   (DRAFT-only), reference and pricing validation; ARCHIVED semantics approved as DEC-024 (OD-PROD-04 closed).
-- `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm build` are green across all six JS workspaces (API: 232 Jest tests; e2e 23).
+- Phase 3: P3-05 DONE. `course_modules` with ordered structure, guarded create/update frozen once the course
+  leaves DRAFT.
+- `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm build` are green across all six JS workspaces (API: 244 Jest tests; e2e 28).
 - Environment validation has exactly one schema (`packages/shared-config` -> compiled `dist/`); `apps/api` is a thin adapter (P1-11).
 - CI (`.github/workflows/ci.yml`) targets `master`, requires no secret, and is **verified on GitHub
   Actions** (run 50014681701, 2026-12-17: quality gates, unit + e2e tests, Python tests, audit and
@@ -129,7 +131,7 @@ Acceptance:
 - [x] P3-02 Learning framework and level management. (`learning_frameworks`/`framework_versions`/`proficiency_levels` + migration; seeded CEFR 2020 A1–C2, JLPT 2010 N5–N1, HSK 2.0 HSK1–6 (DEC-023), TOPIK 2014 1–6; public framework list and levels endpoints; unit + e2e verified)
 - [x] P3-03 Category management. (`course_categories` self-referencing hierarchy + migration; 14 seeded demo categories per language; public active-only tree endpoint with orphan-safe building; unit + e2e verified)
 - [x] P3-04 Course management. (`courses` model + `course_status` enum + migration with CHECK constraints; guarded admin create/update with language/category/level and pricing validation, DRAFT-only edits; ARCHIVED semantics DEC-024; unit + e2e verified)
-- [ ] P3-05 Course module management.
+- [x] P3-05 Course module management. (`course_modules` + migration with display_order CHECK; guarded add/edit endpoints; modules frozen once the course leaves DRAFT (DEC-024); unit + e2e verified)
 - [ ] P3-06 Lesson management.
 - [ ] P3-07 Vocabulary management.
 - [ ] P3-08 Grammar management.
@@ -2338,6 +2340,68 @@ Decisions required:
 
 Next task:
 - P3-05 Course module management.
+
+### Session 33 — 2026-12-23
+
+Task:
+P3-05 Course module management.
+
+Status:
+DONE.
+
+Implemented:
+- Prisma `CourseModule` model and migration `20261223090000_course_modules`: course FK (RESTRICT),
+  `title` varchar(200), nullable description, `display_order` (CHECK `>= 0`), `is_published`
+  (reserved for P3-11), UTC timestamps, index `(course_id, display_order)`.
+  The migration was written by hand because `prisma migrate dev` prompted for a reset after the earlier
+  hand-added CHECK constraints on `courses` (drift). `prisma migrate deploy` applied it cleanly, so the
+  migration history stays linear and the developer database was not reset.
+- Guarded authoring endpoints (`course.update` permission):
+  - `POST /api/v1/admin/courses/:courseId/modules` — add a module to a DRAFT course;
+  - `PATCH /api/v1/admin/modules/:id` — update a module while its course is DRAFT.
+  - Unknown course/module returns `RESOURCE_NOT_FOUND`; PUBLISHED/ARCHIVED courses return
+    `RESOURCE_CONFLICT` (DEC-024 freezes the structure).
+- DTO validation: trimmed title 1–200, optional description ≤5000, `displayOrder` integer ≥0.
+- Tests: repository (course state, module+course split, projection), service (defaults, 404/409 rules,
+  update copies only provided fields), controller (trim, validation, 404/409 mapping) and a real-database
+  e2e suite with CONTENT_EDITOR/STUDENT accounts covering 201/200/400/401/403/404/409 and the
+  PUBLISHED/ARCHIVED freeze.
+
+Files created:
+- apps/api/src/modules/course-modules/module.types.ts, course-modules.repository.ts,
+  course-modules.service.ts, course-modules.controller.ts, course-modules.module.ts,
+  dto/course-module.dto.ts and the three spec files
+- apps/api/test/course-modules.e2e-spec.ts
+- apps/api/prisma/migrations/20261223090000_course_modules/migration.sql
+
+Files modified:
+- apps/api/prisma/schema.prisma, apps/api/src/app.module.ts,
+  docs/03-DATABASE-DESIGN.md, docs/04-API-SPECIFICATION.md, PLAN.md
+
+Files deleted:
+- none
+
+Tests (Windows 11, Node 22.23.4, pnpm 9.0.0, Docker PostgreSQL 16 on 5433):
+- Unit: `pnpm --filter @polyglot/api run test` -> **43 suites, 244 tests passed** (was 232).
+- E2E: `pnpm test:e2e` -> **6 suites / 28 tests passed** (5 modules + 5 courses + 3 categories +
+  5 frameworks + 4 languages + 6 auth) against the freshly migrated test database.
+- Root gates: typecheck, lint, format:check:code, tests and build all green.
+
+Issues:
+- `is_published` is stored but not yet driven by the publication workflow; P3-11 will own it.
+- No delete or reorder endpoints yet (not in the approved inventory); ordering is an explicit
+  `displayOrder` field.
+- The public lesson/course reader that consumes modules is P4-04.
+- Drift note: future migrations that follow hand-added CHECK constraints must use
+  `prisma migrate deploy` with a hand-written migration (or a documented reset) rather than an
+  interactive `migrate dev`.
+- KI-02 and F-01 remain unchanged; F-01 must be fixed before P5-05.
+
+Decisions required:
+- None blocking P3-06 (Lesson management).
+
+Next task:
+- P3-06 Lesson management.
 
 ## 14. Session Update Template
 

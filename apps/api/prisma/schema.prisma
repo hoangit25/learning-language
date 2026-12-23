@@ -276,11 +276,30 @@ model Course {
   language Language          @relation(fields: [languageId], references: [id], onDelete: Restrict)
   category CourseCategory?   @relation(fields: [categoryId], references: [id], onDelete: Restrict)
   level    ProficiencyLevel? @relation(fields: [levelId], references: [id], onDelete: Restrict)
+  modules  CourseModule[]
 
   @@unique([languageId, slug])
   @@index([languageId, status])
   @@index([categoryId])
   @@index([levelId])
   @@map("courses")
+}
+
+/// Ordered module inside a course (P3-05). Modules are editable only while the parent course is
+/// DRAFT (DEC-024); `isPublished` is reserved for the publication workflow (P3-11).
+model CourseModule {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  courseId     String   @map("course_id") @db.Uuid
+  title        String   @db.VarChar(200)
+  description  String?  @db.Text
+  displayOrder Int      @default(0) @map("display_order")
+  isPublished  Boolean  @default(false) @map("is_published")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  course Course @relation(fields: [courseId], references: [id], onDelete: Restrict)
+
+  @@index([courseId, displayOrder])
+  @@map("course_modules")
 }
 
