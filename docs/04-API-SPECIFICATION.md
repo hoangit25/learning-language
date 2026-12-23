@@ -168,6 +168,8 @@ The API keeps its own envelope and pagination types in `apps/api/src/common/`; a
 - `PATCH /api/v1/admin/courses/:id` - update a DRAFT course (P3-04).
 - `POST /api/v1/admin/courses/:courseId/modules` - add a module to a DRAFT course (P3-05).
 - `PATCH /api/v1/admin/modules/:id` - update a module of a DRAFT course (P3-05).
+- `POST /api/v1/admin/modules/:moduleId/lessons` - add a lesson to a DRAFT course module (P3-06).
+- `PATCH /api/v1/admin/lessons/:id` - update a lesson of a DRAFT course (P3-06).
 
 #### POST /api/v1/auth/register
 
@@ -381,6 +383,24 @@ Requires `course.update`. Adds a module (`title` 1–200, optional `description`
 
 Requires `course.update`. Updates `title`, `description` and/or `displayOrder` while the parent course is
 `DRAFT`; published or archived courses return `RESOURCE_CONFLICT` (DEC-024). An unknown module returns
+`RESOURCE_NOT_FOUND`.
+
+#### POST /api/v1/admin/modules/:moduleId/lessons
+
+Requires the `content.create` permission. Adds a lesson to a module of a **DRAFT** course.
+
+Body: `title` (1–200), `slug` (lowercase words joined by hyphens, unique per module), optional `summary`
+(≤500), `contentBlocks` (approved v1 blocks, DEC-025), optional `estimatedMinutes` (≥0) and `displayOrder`
+(≥0).
+
+Block violations return `400 VALIDATION_ERROR` with paths such as `contentBlocks[0].type`; an unknown
+module is `RESOURCE_NOT_FOUND`, a non-DRAFT course is `RESOURCE_CONFLICT`, a duplicate slug is
+`RESOURCE_CONFLICT`. Success is `201` with the lesson record (`contentVersion` starts at `1`).
+
+#### PATCH /api/v1/admin/lessons/:id
+
+Requires the `content.update` permission. Updates metadata and/or `contentBlocks` while the parent course
+is `DRAFT`; published or archived courses return `RESOURCE_CONFLICT`. An unknown lesson returns
 `RESOURCE_NOT_FOUND`.
 
 Every other endpoint in this inventory is not implemented yet. This list is a proposed endpoint

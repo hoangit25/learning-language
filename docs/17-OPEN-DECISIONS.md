@@ -58,7 +58,7 @@ The source documents remain authoritative for the exact wording and scope of eac
 
 | ID | Decision required | Status | Blocks | Source |
 |---|---|---|---|---|
-| OD-LEARN-01 | Structured lesson content block format | OPEN | P3-06 | docs/06-LEARNING-DOMAIN.md section 6 |
+| OD-LEARN-01 | Structured lesson content block format | APPROVED | ~~P3-06~~ | docs/06-LEARNING-DOMAIN.md section 6; resolved by DEC-025 (JSON blocks v1: heading/paragraph/list/image/audio/note, Markdown text, 2026-12-23) |
 | OD-LEARN-02 | Lesson completion condition | OPEN | P4-09 | docs/06-LEARNING-DOMAIN.md section 11 |
 | OD-LEARN-03 | Exercise completion condition | OPEN | P4-09 | docs/06-LEARNING-DOMAIN.md section 11 |
 | OD-LEARN-04 | Course completion condition | OPEN | P4-09 | docs/06-LEARNING-DOMAIN.md section 11 |

@@ -91,6 +91,22 @@ A lesson should support:
 
 The exact block format must be designed before implementation.
 
+Approved format v1 (DEC-025): `content_blocks` is a JSON array of at most 100 blocks; text fields contain
+Markdown for inline formatting only.
+
+| Block | Fields | Rules |
+|---|---|---|
+| `heading` | `text` | 1–10,000 characters |
+| `paragraph` | `text` | 1–10,000 characters |
+| `note` | `text` | 1–10,000 characters |
+| `list` | `items`, optional `ordered` | 1–20 items of 1–500 characters |
+| `image` | `url`, optional `alt` | absolute http(s) URL ≤500; alt ≤300 |
+| `audio` | `url`, optional `title` | absolute http(s) URL ≤500; title ≤300 |
+
+`content_version` records the block version (starts at 1); new block types or structural changes require
+a new version instead of changing v1 semantics. Media hosting is OD-CONT-03; exercise content is never
+embedded in lesson blocks (exercises are separate entities).
+
 ## 7. Vocabulary
 
 A vocabulary record may include:
