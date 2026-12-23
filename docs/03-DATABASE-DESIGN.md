@@ -314,3 +314,25 @@ Rules:
 - Free courses have `price_vnd = 0`; paid courses require `price_vnd > 0`.
 - Only DRAFT courses accept author edits. ARCHIVED courses are hidden from the catalogue, refuse new
   enrollments, and keep existing enrollments usable (DEC-024).
+
+## 13. Course Modules (P3-05)
+
+Implemented by migration `20261223090000_course_modules`.
+
+| Column | Type | Rules |
+|---|---|---|
+| `id` | uuid PK | `gen_random_uuid()` |
+| `course_id` | uuid FK → `courses` | RESTRICT |
+| `title` | varchar(200) | required |
+| `description` | text | nullable |
+| `display_order` | integer | default 0; CHECK `>= 0` |
+| `is_published` | boolean | default false; reserved for the publication workflow (P3-11) |
+| `created_at` / `updated_at` | timestamptz(6) | UTC |
+
+Index `(course_id, display_order)`.
+
+Rules:
+- Modules belong to one course and are ordered by `display_order` then creation.
+- Modules are editable only while the parent course is `DRAFT` (DEC-024); published and archived
+  courses freeze their module structure.
+- Deleting a course is restricted while modules exist.
