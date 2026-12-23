@@ -298,8 +298,33 @@ model CourseModule {
   updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   course Course @relation(fields: [courseId], references: [id], onDelete: Restrict)
+  lessons Lesson[]
 
   @@index([courseId, displayOrder])
   @@map("course_modules")
+}
+
+/// Lesson inside a module (P3-06). Content is a versioned JSON block array (DEC-025);
+/// `is_published` and `version` are driven by the publication workflow (P3-11).
+model Lesson {
+  id               String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  moduleId         String   @map("module_id") @db.Uuid
+  title            String   @db.VarChar(200)
+  slug             String   @db.VarChar(200)
+  summary          String?  @db.VarChar(500)
+  contentBlocks    Json     @map("content_blocks")
+  contentVersion   Int      @default(1) @map("content_version")
+  estimatedMinutes Int      @default(0) @map("estimated_minutes")
+  displayOrder     Int      @default(0) @map("display_order")
+  isPublished      Boolean  @default(false) @map("is_published")
+  version          Int      @default(1)
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  module CourseModule @relation(fields: [moduleId], references: [id], onDelete: Restrict)
+
+  @@unique([moduleId, slug])
+  @@index([moduleId, displayOrder])
+  @@map("lessons")
 }
 

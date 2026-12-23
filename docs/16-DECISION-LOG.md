@@ -503,6 +503,35 @@ Affected documents:
 docs/07-CONTENT-CMS-WORKFLOW.md section 3, docs/03-DATABASE-DESIGN.md, docs/17-OPEN-DECISIONS.md
 (OD-PROD-04), PRD.md section 11, PLAN.md.
 
+## DEC-025: Lesson content block format v1
+
+Status: APPROVED
+
+Date: 2026-12-23
+
+Approved by: Project owner (chat approval, 2026-12-23).
+
+Decision:
+- Lesson content is stored as a versioned JSON array of blocks (`content_blocks`, `content_version = 1`).
+- Block types in v1: `heading`, `paragraph`, `list`, `image`, `audio`, `note`.
+- Text fields (`heading`, `paragraph`, `note`, list `items`) contain Markdown for inline formatting only;
+  structural layout comes from the blocks.
+- `image` and `audio` blocks reference absolute http(s) URLs. Asset hosting/CDN remains OD-CONT-03.
+- Validation bounds: 1–100 blocks, text ≤10,000 characters, lists 1–20 items of ≤500 characters,
+  URLs ≤500 characters, `alt`/`title` ≤300 characters.
+- New block types or structural changes require a new version (`content_version`), not an in-place change.
+- Lessons belong to a module; assignment of vocabulary/grammar/exercise references is added by later
+  tasks, and exercise content is never stored inside lesson blocks (exercises are their own entities).
+
+Consequences:
+- `apps/api/src/modules/lessons/lesson-blocks.ts` is the single validator; the API rejects unknown block
+  types and out-of-range fields with `VALIDATION_ERROR` details.
+- Rendering is a frontend concern; the API returns the validated block array unchanged.
+
+Affected documents:
+docs/06-LEARNING-DOMAIN.md section 6, docs/03-DATABASE-DESIGN.md, docs/17-OPEN-DECISIONS.md
+(OD-LEARN-01), PLAN.md.
+
 ## New Decision Template
 
 ### DEC-XXX: Title

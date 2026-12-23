@@ -336,3 +336,32 @@ Rules:
 - Modules are editable only while the parent course is `DRAFT` (DEC-024); published and archived
   courses freeze their module structure.
 - Deleting a course is restricted while modules exist.
+
+## 14. Lessons (P3-06)
+
+Implemented by migration `20261223100000_lessons`.
+
+| Column | Type | Rules |
+|---|---|---|
+| `id` | uuid PK | `gen_random_uuid()` |
+| `module_id` | uuid FK → `course_modules` | RESTRICT |
+| `title` | varchar(200) | required |
+| `slug` | varchar(200) | required, unique per module |
+| `summary` | varchar(500) | nullable |
+| `content_blocks` | jsonb | required; approved block format v1 (DEC-025) |
+| `content_version` | integer | default 1; CHECK `>= 1` |
+| `estimated_minutes` | integer | default 0; CHECK `>= 0` |
+| `display_order` | integer | default 0; CHECK `>= 0` |
+| `is_published` | boolean | default false; driven by the publication workflow (P3-11) |
+| `version` | integer | default 1; CHECK `>= 1` |
+| `created_at` / `updated_at` | timestamptz(6) | UTC |
+
+Index `(module_id, display_order)`.
+
+Rules:
+- Block content follows DEC-025 and docs/06 section 6 (heading/paragraph/list/image/audio/note, Markdown
+  text, absolute media URLs, 1–100 blocks).
+- Lessons are editable only while the parent course is `DRAFT`; published and archived courses freeze
+  their lessons.
+- Deleting a module is restricted while lessons exist; vocabulary, grammar and exercise references are
+  added by later tasks.

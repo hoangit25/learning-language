@@ -10,6 +10,7 @@ import { CoursesModule } from './modules/courses/courses.module';
 import { FrameworksModule } from './modules/frameworks/frameworks.module';
 import { HealthModule } from './modules/health/health.module';
 import { LanguagesModule } from './modules/languages/languages.module';
+import { LessonsModule } from './modules/lessons/lessons.module';
 import { UsersModule } from './modules/users/users.module';
 import { PrismaModule } from './prisma/prisma.module';
 
@@ -30,6 +31,7 @@ import { PrismaModule } from './prisma/prisma.module';
     CategoriesModule,
     CoursesModule,
     CourseModulesModule,
+    LessonsModule,
   ],
 })
 export class AppModule {}

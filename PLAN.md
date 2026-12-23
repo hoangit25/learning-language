@@ -9,7 +9,7 @@ Current phase: Phase 3 — Language and Content Management
 
 Overall status: IN PROGRESS
 
-Current task: P3-06
+Current task: P3-07
 
 Only one task may be actively implemented at a time.
 
@@ -51,7 +51,9 @@ Status summary (2026-12-16):
   (DRAFT-only), reference and pricing validation; ARCHIVED semantics approved as DEC-024 (OD-PROD-04 closed).
 - Phase 3: P3-05 DONE. `course_modules` with ordered structure, guarded create/update frozen once the course
   leaves DRAFT.
-- `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm build` are green across all six JS workspaces (API: 244 Jest tests; e2e 28).
+- Phase 3: P3-06 DONE. `lessons` with JSON block content v1 (DEC-025, OD-LEARN-01 closed) behind guarded
+  content.create/content.update endpoints, frozen once the course leaves DRAFT.
+- `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm build` are green across all six JS workspaces (API: 263 Jest tests; e2e 33).
 - Environment validation has exactly one schema (`packages/shared-config` -> compiled `dist/`); `apps/api` is a thin adapter (P1-11).
 - CI (`.github/workflows/ci.yml`) targets `master`, requires no secret, and is **verified on GitHub
   Actions** (run 50014681701, 2026-12-17: quality gates, unit + e2e tests, Python tests, audit and
@@ -132,7 +134,7 @@ Acceptance:
 - [x] P3-03 Category management. (`course_categories` self-referencing hierarchy + migration; 14 seeded demo categories per language; public active-only tree endpoint with orphan-safe building; unit + e2e verified)
 - [x] P3-04 Course management. (`courses` model + `course_status` enum + migration with CHECK constraints; guarded admin create/update with language/category/level and pricing validation, DRAFT-only edits; ARCHIVED semantics DEC-024; unit + e2e verified)
 - [x] P3-05 Course module management. (`course_modules` + migration with display_order CHECK; guarded add/edit endpoints; modules frozen once the course leaves DRAFT (DEC-024); unit + e2e verified)
-- [ ] P3-06 Lesson management.
+- [x] P3-06 Lesson management. (`lessons` + migration with CHECK constraints; approved JSON block format v1 (DEC-025) with deep validation; guarded content.create/content.update endpoints, frozen after DRAFT; unit + e2e verified)
 - [ ] P3-07 Vocabulary management.
 - [ ] P3-08 Grammar management.
 - [ ] P3-09 Exercise management.
@@ -2402,6 +2404,71 @@ Decisions required:
 
 Next task:
 - P3-06 Lesson management.
+
+### Session 34 — 2026-12-23
+
+Task:
+P3-06 Lesson management.
+
+Status:
+DONE.
+
+Implemented:
+- Owner approved the lesson block format as DEC-025 (OD-LEARN-01 is APPROVED): JSON blocks v1 with
+  `heading`, `paragraph`, `list`, `image`, `audio`, `note`; Markdown inside text fields; media by absolute
+  http(s) URL; structural changes require a new `content_version`.
+- Prisma `Lesson` model and migration `20261223100000_lessons`: module FK (RESTRICT), title, slug unique
+  per module, summary, `content_blocks` jsonb, `content_version`, `estimated_minutes`, `display_order`,
+  `is_published`, `version`, UTC timestamps, index `(module_id, display_order)`, and CHECK constraints
+  (`content_version/version >= 1`, `estimated_minutes/display_order >= 0`). The migration was hand-written
+  and applied with `migrate deploy` to avoid the known drift prompt from hand-added CHECK constraints.
+- `lesson-blocks.ts`: the single block validator with precise field paths (e.g.
+  `contentBlocks[0].type`), bounds (1–100 blocks, text ≤10,000, list items 1–20 × ≤500, URLs ≤500,
+  alt/title ≤300) and normalisation that drops unknown fields.
+- Guarded authoring API:
+  - `POST /api/v1/admin/modules/:moduleId/lessons` (`content.create`);
+  - `PATCH /api/v1/admin/lessons/:id` (`content.update`);
+  - unknown module/lesson → `RESOURCE_NOT_FOUND`, non-DRAFT course → `RESOURCE_CONFLICT`, duplicate slug →
+    `RESOURCE_CONFLICT`.
+- Tests: block validator (all types, bad types, list/url/meta bounds, block limit), repository, service
+  (defaults, field-level block errors, DRAFT freeze), controller (normalisation, DTO rejection, error
+  mapping) and a real-database e2e suite with CONTENT_EDITOR/STUDENT accounts.
+
+Files created:
+- apps/api/src/modules/lessons/lesson-blocks.ts, lesson-blocks.spec.ts, lesson.types.ts,
+  lessons.repository.ts, lessons.service.ts, lessons.controller.ts, lessons.module.ts,
+  dto/lesson.dto.ts and the three spec files
+- apps/api/test/lessons.e2e-spec.ts
+- apps/api/prisma/migrations/20261223100000_lessons/migration.sql
+
+Files modified:
+- apps/api/prisma/schema.prisma, apps/api/src/app.module.ts,
+  docs/03-DATABASE-DESIGN.md, docs/04-API-SPECIFICATION.md, docs/06-LEARNING-DOMAIN.md,
+  docs/16-DECISION-LOG.md, docs/17-OPEN-DECISIONS.md, PLAN.md
+
+Files deleted:
+- none
+
+Tests (Windows 11, Node 22.23.4, pnpm 9.0.0, Docker PostgreSQL 16 on 5433):
+- Unit: `pnpm --filter @polyglot/api run test` -> **47 suites, 263 tests passed** (was 244).
+- E2E: `pnpm test:e2e` -> **7 suites / 33 tests passed** (5 lessons + 5 modules + 5 courses + 3 categories +
+  5 frameworks + 4 languages + 6 auth) against the freshly migrated test database.
+- Root gates: typecheck, lint, format:check:code, tests and build all green.
+
+Issues:
+- Media hosting/CDN remains OD-CONT-03; `image`/`audio` blocks only reference URLs today.
+- Vocabulary, grammar and exercise references are added by P3-07/P3-08/P3-09; exercise content never
+  belongs inside lesson blocks.
+- `is_published` and `version` are stored but driven by the publication workflow (P3-11); rendering of
+  blocks is a frontend concern (P4-04).
+- Drift note from Session 33 still applies: use hand-written migrations + `migrate deploy`.
+- KI-02 and F-01 remain unchanged; F-01 must be fixed before P5-05.
+
+Decisions required:
+- None blocking P3-07 (Vocabulary management).
+
+Next task:
+- P3-07 Vocabulary management.
 
 ## 14. Session Update Template
 
