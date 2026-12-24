@@ -3,6 +3,7 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CONSTANTS } from '@polyglot/shared-config';
 
 import { AccessTokenGuard } from '../auth/access-token.guard';
+import { CurrentUserId } from '../auth/current-user-id.decorator';
 import { PermissionsGuard } from '../authorization/permissions.guard';
 import { RequirePermissions } from '../authorization/require-permissions.decorator';
 
@@ -21,8 +22,8 @@ export class CoursesController {
   @Post()
   @RequirePermissions(CONSTANTS.PERMISSIONS.COURSE_CREATE)
   @ApiOperation({ summary: 'Create a DRAFT course' })
-  create(@Body() dto: CreateCourseDto): Promise<CourseRecord> {
-    return this.coursesService.create(dto);
+  create(@CurrentUserId() userId: string, @Body() dto: CreateCourseDto): Promise<CourseRecord> {
+    return this.coursesService.create(dto, userId);
   }
 
   @Patch(':id')

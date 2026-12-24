@@ -31,6 +31,8 @@ model User {
   roles               UserRole[]
   refreshTokens       RefreshToken[]
   passwordResetTokens PasswordResetToken[]
+  authoredCourses     Course[]         @relation("CourseAuthor")
+  reviews             ContentReview[]
 
   @@index([isActive])
   @@index([deletedAt])
@@ -260,6 +262,7 @@ model Course {
   languageId         String       @map("language_id") @db.Uuid
   categoryId         String?      @map("category_id") @db.Uuid
   levelId            String?      @map("level_id") @db.Uuid
+  authorId           String?      @map("author_id") @db.Uuid
   title              String       @db.VarChar(200)
   slug               String       @db.VarChar(200)
   description        String       @db.Text
@@ -279,12 +282,15 @@ model Course {
   language Language          @relation(fields: [languageId], references: [id], onDelete: Restrict)
   category CourseCategory?   @relation(fields: [categoryId], references: [id], onDelete: Restrict)
   level    ProficiencyLevel? @relation(fields: [levelId], references: [id], onDelete: Restrict)
+  author   User?             @relation("CourseAuthor", fields: [authorId], references: [id], onDelete: Restrict)
   modules  CourseModule[]
+  reviews  ContentReview[]
 
   @@unique([languageId, slug])
   @@index([languageId, status])
   @@index([categoryId])
   @@index([levelId])
+  @@index([authorId])
   @@map("courses")
 }
 
@@ -427,5 +433,29 @@ model Exercise {
 
   @@index([lessonId, displayOrder])
   @@map("exercises")
+}
+
+/// Review decision (DEC-027). Rejection returns the course to DRAFT; the record keeps the audit trail.
+enum ReviewDecision {
+  APPROVED
+  REJECTED
+
+  @@map("review_decision")
+}
+
+/// Immutable review record (DEC-027).
+model ContentReview {
+  id         String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  courseId   String         @map("course_id") @db.Uuid
+  reviewerId String         @map("reviewer_id") @db.Uuid
+  decision   ReviewDecision
+  comment    String?        @db.Text
+  createdAt  DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  course   Course @relation(fields: [courseId], references: [id], onDelete: Restrict)
+  reviewer User   @relation(fields: [reviewerId], references: [id], onDelete: Restrict)
+
+  @@index([courseId, createdAt])
+  @@map("content_reviews")
 }
 

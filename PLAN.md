@@ -9,7 +9,7 @@ Current phase: Phase 3 — Language and Content Management
 
 Overall status: IN PROGRESS
 
-Current task: P3-10
+Current task: P3-11
 
 Only one task may be actively implemented at a time.
 
@@ -59,7 +59,9 @@ Status summary (2026-12-16):
   and ordered display behind guarded content endpoints.
 - Phase 3: P3-09 DONE. Single-question exercises with the three approved auto-gradable types (DEC-026,
   OD-LEARN-07/OD-DATA-04 closed), staff-only answers and DRAFT freeze.
-- `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm build` are green across all six JS workspaces (API: 312 Jest tests; e2e 48).
+- Phase 3: P3-10 DONE. Course submit/review workflow with author tracking, immutable `content_reviews`,
+  rejection back to DRAFT with a required comment and self-approval blocked (DEC-027).
+- `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm build` are green across all six JS workspaces (API: 328 Jest tests; e2e 52).
 - Environment validation has exactly one schema (`packages/shared-config` -> compiled `dist/`); `apps/api` is a thin adapter (P1-11).
 - CI (`.github/workflows/ci.yml`) targets `master`, requires no secret, and is **verified on GitHub
   Actions** (run 50014681701, 2026-12-17: quality gates, unit + e2e tests, Python tests, audit and
@@ -144,7 +146,7 @@ Acceptance:
 - [x] P3-07 Vocabulary management. (`vocabulary` + `vocabulary_translations` + migration with difficulty CHECK; per-language unique terms; replace-set translations in one transaction; guarded content.create/content.update; unit + e2e verified)
 - [x] P3-08 Grammar management. (`grammar_points` + migration with display_order CHECK; optional level validated against the grammar language, unique title per language; guarded content.create/content.update; unit + e2e verified)
 - [x] P3-09 Exercise management. (Single-question `exercises` + `exercise_type` enum + migration with point/order CHECKs; MCQ/FILL_IN_BLANK/TRUE_FALSE validated by one deep validator (DEC-026); guarded content.create/content.update with DRAFT freeze; unit + e2e verified)
-- [ ] P3-10 Content review workflow.
+- [x] P3-10 Content review workflow. (`courses.author_id` + immutable `content_reviews` + migration; author-only submit, reviewer approve/reject with required rejection comment, self-approval blocked (DEC-027); guarded endpoints; unit + e2e verified)
 - [ ] P3-11 Publishing and version history.
 - [ ] P3-12 CMS integration tests.
 
@@ -2662,6 +2664,70 @@ Decisions required:
 
 Next task:
 - P3-10 Content review workflow.
+
+### Session 38 — 2026-12-23
+
+Task:
+P3-10 Content review workflow.
+
+Status:
+DONE.
+
+Implemented:
+- Owner approved the workflow representation as DEC-027: no `REJECTED` enum state; rejection returns the
+  course to `DRAFT` and records an immutable `content_reviews` row; courses store `author_id`.
+- Prisma changes and migration `20261223140000_content_reviews`:
+  - `courses.author_id` uuid nullable FK → users (RESTRICT) with index, set from the authenticated author
+    on create;
+  - `review_decision` enum (`APPROVED`, `REJECTED`);
+  - `content_reviews` (course, reviewer, decision, comment, created_at) with index
+    `(course_id, created_at)` and restrictive foreign keys.
+- Guarded endpoints:
+  - `POST /api/v1/admin/courses/:id/submit-review` (`content.submit_review`, author only, DRAFT only);
+  - `POST /api/v1/admin/courses/:id/review` (`content.review`; IN_REVIEW only; self-approval refused;
+    rejection requires a trimmed comment; approval/rejection + review row run in one transaction).
+- Tests: repository (transactional transitions, review creation, race conditions), service (author check,
+  status checks, self-approval block, required rejection comment), controller (permissions/validation/error
+  mapping) and a real-database e2e suite with CONTENT_EDITOR, CONTENT_REVIEWER and ADMIN accounts,
+  including reject → resubmit and admin self-approval refusal.
+
+Files created:
+- apps/api/src/modules/course-reviews/review.types.ts, course-reviews.repository.ts,
+  course-reviews.service.ts, course-reviews.controller.ts, course-reviews.module.ts,
+  dto/review.dto.ts and the three spec files
+- apps/api/test/course-reviews.e2e-spec.ts
+- apps/api/prisma/migrations/20261223140000_content_reviews/migration.sql
+
+Files modified:
+- apps/api/prisma/schema.prisma, apps/api/src/app.module.ts,
+  apps/api/src/modules/courses/course.types.ts, courses.repository.ts, courses.service.ts,
+  courses.controller.ts, courses.repository.spec.ts, courses.service.spec.ts, courses.controller.spec.ts,
+  docs/03-DATABASE-DESIGN.md, docs/04-API-SPECIFICATION.md, docs/07-CONTENT-CMS-WORKFLOW.md,
+  docs/16-DECISION-LOG.md, PLAN.md
+
+Files deleted:
+- none
+
+Tests (Windows 11, Node 22.23.4, pnpm 9.0.0, Docker PostgreSQL 16 on 5433):
+- Unit: `pnpm --filter @polyglot/api run test` -> **60 suites, 328 tests passed** (was 312).
+- E2E: `pnpm test:e2e` -> **11 suites / 52 tests passed** (4 reviews + 5 exercises + 5 grammar +
+  5 vocabulary + 5 lessons + 5 modules + 5 courses + 3 categories + 5 frameworks + 4 languages + 6 auth).
+- Root gates: typecheck, lint, format:check:code, tests and build all green.
+
+Issues:
+- Only courses participate in review today; modules/lessons/exercises inherit the course freeze and can
+  reuse the same review pattern later.
+- No admin override of self-approval (DEC-027 intentionally has none).
+- Publication (`APPROVED -> PUBLISHED`) and version history remain P3-11; lesson versioning is
+  OD-LEARN-08 and still OPEN.
+- Drift note (Session 33) still applies: hand-written migrations + `migrate deploy`.
+- KI-02 and F-01 remain unchanged; F-01 must be fixed before P5-05.
+
+Decisions required:
+- OD-LEARN-08 (lesson versioning strategy) before P3-11 version history.
+
+Next task:
+- P3-11 Publishing and version history.
 
 ## 14. Session Update Template
 

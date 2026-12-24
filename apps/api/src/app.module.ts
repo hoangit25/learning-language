@@ -6,6 +6,7 @@ import { AuthModule } from './modules/auth/auth.module';
 import { AuthorizationModule } from './modules/authorization/authorization.module';
 import { CategoriesModule } from './modules/categories/categories.module';
 import { CourseModulesModule } from './modules/course-modules/course-modules.module';
+import { CourseReviewsModule } from './modules/course-reviews/course-reviews.module';
 import { CoursesModule } from './modules/courses/courses.module';
 import { ExercisesModule } from './modules/exercises/exercises.module';
 import { FrameworksModule } from './modules/frameworks/frameworks.module';
@@ -34,6 +35,7 @@ import { PrismaModule } from './prisma/prisma.module';
     CategoriesModule,
     CoursesModule,
     CourseModulesModule,
+    CourseReviewsModule,
     LessonsModule,
     VocabularyModule,
     GrammarModule,

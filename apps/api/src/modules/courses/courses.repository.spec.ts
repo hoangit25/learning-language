@@ -21,6 +21,7 @@ const createData = {
   languageId: '11111111-1111-4111-8111-111111111111',
   categoryId: null,
   levelId: null,
+  authorId: 'user-1',
   title: 'E2E course',
   slug: 'e2e-course',
   description: 'Description',
