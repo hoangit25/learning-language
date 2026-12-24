@@ -11,7 +11,7 @@ import type { CreateCourseDto, UpdateCourseDto } from './dto/course.dto';
 export class CoursesService {
   constructor(private readonly courses: CoursesRepository) {}
 
-  async create(input: CreateCourseDto): Promise<CourseRecord> {
+  async create(input: CreateCourseDto, authorId: string): Promise<CourseRecord> {
     await this.validateReferences(
       input.languageId,
       input.categoryId ?? null,
@@ -25,6 +25,7 @@ export class CoursesService {
       languageId: input.languageId,
       categoryId: input.categoryId ?? null,
       levelId: input.levelId ?? null,
+      authorId,
       title: input.title,
       slug: input.slug,
       description: input.description,

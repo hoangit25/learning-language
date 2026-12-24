@@ -433,3 +433,28 @@ Rules:
 - Authoring is allowed only while the parent course is `DRAFT`; published and archived courses freeze
   exercises.
 - `correct_answer` is never returned by learner-facing endpoints before submission (P4-07).
+
+## 18. Content Review (P3-10)
+
+Implemented by migration `20261223140000_content_reviews`, workflow rules from DEC-027.
+
+- `courses.author_id` uuid nullable FK → `users` (RESTRICT), index `author_id`, set from the
+  authenticated author when the course is created.
+- `content_reviews`:
+
+| Column | Type | Rules |
+|---|---|---|
+| `id` | uuid PK | `gen_random_uuid()` |
+| `course_id` | uuid FK → `courses` | RESTRICT |
+| `reviewer_id` | uuid FK → `users` | RESTRICT |
+| `decision` | `review_decision` enum | `APPROVED` or `REJECTED` |
+| `comment` | text | nullable; required for `REJECTED` (service rule) |
+| `created_at` | timestamptz(6) | UTC, default now |
+
+Index `(course_id, created_at)`. Rows are immutable audit records.
+
+Workflow (DEC-027):
+- `DRAFT -> IN_REVIEW`: author only.
+- `IN_REVIEW -> APPROVED`: reviewer who is not the author.
+- `IN_REVIEW -> DRAFT` (rejection): reviewer who is not the author, with a required comment.
+- Self-approval is refused for every role; publication (`APPROVED -> PUBLISHED`) is P3-11.

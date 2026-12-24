@@ -176,6 +176,8 @@ The API keeps its own envelope and pagination types in `apps/api/src/common/`; a
 - `PATCH /api/v1/admin/grammar/:id` - update a grammar point (P3-08).
 - `POST /api/v1/admin/lessons/:lessonId/exercises` - add an exercise to a DRAFT course lesson (P3-09).
 - `PATCH /api/v1/admin/exercises/:id` - update an exercise of a DRAFT course (P3-09).
+- `POST /api/v1/admin/courses/:id/submit-review` - submit a DRAFT course for review, author only (P3-10).
+- `POST /api/v1/admin/courses/:id/review` - approve or reject a course under review (P3-10).
 
 #### POST /api/v1/auth/register
 
@@ -455,6 +457,22 @@ Content violations return `400 VALIDATION_ERROR` with paths such as `options[1].
 Requires `content.update`. Updates any authoring field while the parent course is `DRAFT`; the merged
 `type`/`options`/`correctAnswer` combination is re-validated. Published or archived courses return
 `RESOURCE_CONFLICT`; unknown ids return `RESOURCE_NOT_FOUND`.
+
+#### POST /api/v1/admin/courses/:id/submit-review
+
+Requires `content.submit_review`. The caller must be the stored author (`authorId`); a different caller is
+`PERMISSION_DENIED`. Only `DRAFT` courses can be submitted (`RESOURCE_CONFLICT` otherwise). Success is
+`200` with the course in `IN_REVIEW`.
+
+#### POST /api/v1/admin/courses/:id/review
+
+Requires `content.review`. Body `{ "decision": "APPROVED" | "REJECTED", "comment": "..." }`.
+
+- The course must be `IN_REVIEW` (`RESOURCE_CONFLICT` otherwise).
+- A reviewer equal to the course author is refused with `PERMISSION_DENIED` (DEC-027).
+- `REJECTED` requires a non-empty comment (`VALIDATION_ERROR` with `comment`); rejection returns the
+  course to `DRAFT` so the author can revise and resubmit.
+- Success is `200` with `{ course, review }`; the review row is immutable (`content_reviews`).
 
 Every other endpoint in this inventory is not implemented yet. This list is a proposed endpoint
 inventory, not permission to implement all endpoints immediately.

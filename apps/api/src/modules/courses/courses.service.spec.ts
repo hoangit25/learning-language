@@ -66,12 +66,13 @@ describe('CoursesService', () => {
   });
 
   it('creates a course with defaults for optional fields', async () => {
-    await service.create(createInput);
+    await service.create(createInput, 'user-1');
 
     expect(create).toHaveBeenCalledWith({
       languageId,
       categoryId: null,
       levelId: null,
+      authorId: 'user-1',
       title: 'E2E course',
       slug: 'e2e-course',
       description: 'Description',
@@ -87,7 +88,7 @@ describe('CoursesService', () => {
 
   it('validates the language, category and level references', async () => {
     isLanguageActive.mockResolvedValue(false);
-    let error = await service.create(createInput).catch((thrown: unknown) => thrown);
+    let error = await service.create(createInput, 'user-1').catch((thrown: unknown) => thrown);
     expect((error as AppException).code).toBe(ERROR_CODES.VALIDATION_ERROR);
     expect((error as AppException).details?.[0]?.field).toBe('languageId');
     expect(create).not.toHaveBeenCalled();
@@ -95,27 +96,27 @@ describe('CoursesService', () => {
     isLanguageActive.mockResolvedValue(true);
     isCategoryOfLanguage.mockResolvedValue(false);
     error = await service
-      .create({ ...createInput, categoryId: '99999999-9999-4999-8999-999999999999' })
+      .create({ ...createInput, categoryId: '99999999-9999-4999-8999-999999999999' }, 'user-1')
       .catch((thrown: unknown) => thrown);
     expect((error as AppException).details?.[0]?.field).toBe('categoryId');
 
     isCategoryOfLanguage.mockResolvedValue(true);
     isLevelOfLanguage.mockResolvedValue(false);
     error = await service
-      .create({ ...createInput, levelId: '88888888-8888-4888-8888-888888888888' })
+      .create({ ...createInput, levelId: '88888888-8888-4888-8888-888888888888' }, 'user-1')
       .catch((thrown: unknown) => thrown);
     expect((error as AppException).details?.[0]?.field).toBe('levelId');
   });
 
   it('enforces the price rules', async () => {
     let error = await service
-      .create({ ...createInput, isFree: true, priceVnd: 10000 })
+      .create({ ...createInput, isFree: true, priceVnd: 10000 }, 'user-1')
       .catch((thrown: unknown) => thrown);
     expect((error as AppException).details?.[0]?.field).toBe('priceVnd');
     expect((error as AppException).details?.[0]?.message).toContain('miễn phí');
 
     error = await service
-      .create({ ...createInput, isFree: false, priceVnd: 0 })
+      .create({ ...createInput, isFree: false, priceVnd: 0 }, 'user-1')
       .catch((thrown: unknown) => thrown);
     expect((error as AppException).details?.[0]?.field).toBe('priceVnd');
     expect((error as AppException).details?.[0]?.message).toContain('trả phí');

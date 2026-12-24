@@ -10,6 +10,7 @@ export interface CreateCourseData {
   languageId: string;
   categoryId: string | null;
   levelId: string | null;
+  authorId: string;
   title: string;
   slug: string;
   description: string;

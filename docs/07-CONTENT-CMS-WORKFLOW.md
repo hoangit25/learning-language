@@ -38,6 +38,10 @@ ARCHIVED is approved by DEC-024: the course is hidden from the catalogue, new en
 and learners who enrolled before archiving keep full access and can continue learning. Archiving never
 deletes content, achievements or enrollment history.
 
+Rejection is not a stored state (DEC-027): a rejected course returns to `DRAFT` and the rejection is
+recorded in `content_reviews` with a required comment. Only the course author may submit for review, and a
+reviewer who is also the author is refused.
+
 Only DRAFT courses accept author edits; review and publication transitions are separate operations
 (P3-10/P3-11).
 

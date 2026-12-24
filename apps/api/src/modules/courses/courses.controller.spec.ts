@@ -79,7 +79,8 @@ describe('CoursesController', () => {
         title: 'Beginner English',
         slug: 'beginner-english',
         priceVnd: 199000,
-      })
+      }),
+      'editor-1'
     );
   });
 

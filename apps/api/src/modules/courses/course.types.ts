@@ -6,6 +6,7 @@ export const COURSE_SELECT = {
   languageId: true,
   categoryId: true,
   levelId: true,
+  authorId: true,
   title: true,
   slug: true,
   description: true,

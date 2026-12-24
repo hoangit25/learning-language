@@ -564,6 +564,36 @@ Affected documents:
 docs/06-LEARNING-DOMAIN.md section 9, docs/03-DATABASE-DESIGN.md, docs/17-OPEN-DECISIONS.md
 (OD-LEARN-07, OD-DATA-04), PLAN.md.
 
+## DEC-027: Content review workflow representation
+
+Status: APPROVED
+
+Date: 2026-12-23
+
+Approved by: Project owner (chat approval, 2026-12-23).
+
+Decision:
+- `course_status` keeps the five approved states; there is **no** `REJECTED` state.
+- Rejection transitions `IN_REVIEW` back to `DRAFT` and is recorded in `content_reviews` with
+  `decision = REJECTED`, a required comment, the reviewer and a timestamp.
+- Transitions implemented in P3-10:
+  - `DRAFT -> IN_REVIEW`: the course author only, with `content.submit_review`;
+  - `IN_REVIEW -> APPROVED`: a reviewer with `content.review` who is not the author;
+  - `IN_REVIEW -> DRAFT` (rejection): a reviewer with `content.review` who is not the author.
+  - Publication (`APPROVED -> PUBLISHED`) remains P3-11.
+- Courses store `author_id` (nullable FK to users), set from the authenticated author on creation.
+  A reviewer equal to the author is refused with `PERMISSION_DENIED`; there is no admin bypass in this
+  task.
+- `content_reviews` rows are immutable audit records (course, reviewer, decision, comment, created_at).
+
+Consequences:
+- Rejected content is immediately editable again by its author, with the rejection comment visible in the
+  review history.
+- Multi-entity review (modules, lessons, exercises) can reuse the same table pattern later.
+
+Affected documents:
+docs/03-DATABASE-DESIGN.md, docs/04-API-SPECIFICATION.md, docs/07-CONTENT-CMS-WORKFLOW.md, PLAN.md.
+
 ## New Decision Template
 
 ### DEC-XXX: Title
