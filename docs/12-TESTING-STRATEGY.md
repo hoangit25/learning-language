@@ -128,3 +128,27 @@ created.
 Known limitation: without SMTP credentials no recovery email is delivered; the suite injects a known
 reset token directly and exercises the token-consumption path.
 
+## 9. CMS Integration Suite (P3-12)
+
+`apps/api/test/cms.e2e-spec.ts` drives the complete authoring chain through the public HTTP surface
+(guards, DTO validation, services and Prisma) rather than writing rows directly, so the guards and the
+content lifecycle are covered together:
+
+1. Authorization matrix: 401 without a token, 403 for a learner and for a reviewer trying to submit.
+2. Validation paths: missing objectives, inconsistent pricing, duplicate slug, unknown course/module/
+   lesson, malformed lesson block and malformed multiple-choice options all return their documented
+   status and field-level `error.details`.
+3. Happy path with a detour: editor creates course -> module -> two lessons -> exercise, submits,
+   content freezes (409 on every write), reviewer rejects without a comment (400) and with one (course
+   returns to DRAFT), the author edits and resubmits, the reviewer approves, an editor and a learner are
+   refused at publication (403), an administrator publishes (201).
+4. Persistence assertions: one `publication_history` row with the administrator as publisher, one
+   `lesson_versions` snapshot per lesson with the original blocks, `is_published` and `version` fan-out
+   on modules, lessons and exercises, both `content_reviews` decisions stored, and a second publication
+   refused with 409.
+5. Read surface: paginated publication history and lesson versions for permitted readers (200), 403 for
+   a caller without `course.read.any`, 401 without a token, 404 for unknown ids.
+
+Run it with the same command as the auth suite (`pnpm test:e2e`); the CMS suite adds three tests and
+needs a few extra seconds because every scenario registers its own Argon2id accounts.
+
