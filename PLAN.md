@@ -9,7 +9,7 @@ Current phase: Phase 3 — Language and Content Management
 
 Overall status: IN PROGRESS
 
-Current task: P3-12
+Current task: P4-01
 
 Only one task may be actively implemented at a time.
 
@@ -64,7 +64,11 @@ Status summary (2026-12-16):
 - Phase 3: P3-11 DONE. Publication of APPROVED courses in one transaction with `publication_history`,
   immutable `lesson_versions` snapshots (DEC-028, OD-LEARN-08 closed), published fan-out and paginated
   history/version reads.
-- `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm build` are green across all six JS workspaces (API: 342 Jest tests; e2e 56).
+- Phase 3: P3-12 DONE. The CMS integration suite drives authoring, freezing, rejection, resubmission,
+  approval and publication through the real HTTP surface and asserts the stored publication/version rows
+  (docs/12 section 9). Phase 3 is complete.
+- `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm build` are green across all six JS workspaces (API: 342
+  Jest tests; e2e 59 tests across 13 suites).
 - Environment validation has exactly one schema (`packages/shared-config` -> compiled `dist/`); `apps/api` is a thin adapter (P1-11).
 - CI (`.github/workflows/ci.yml`) targets `master`, requires no secret, and is **verified on GitHub
   Actions** (run 50014681701, 2026-12-17: quality gates, unit + e2e tests, Python tests, audit and
@@ -151,7 +155,7 @@ Acceptance:
 - [x] P3-09 Exercise management. (Single-question `exercises` + `exercise_type` enum + migration with point/order CHECKs; MCQ/FILL_IN_BLANK/TRUE_FALSE validated by one deep validator (DEC-026); guarded content.create/content.update with DRAFT freeze; unit + e2e verified)
 - [x] P3-10 Content review workflow. (`courses.author_id` + immutable `content_reviews` + migration; author-only submit, reviewer approve/reject with required rejection comment, self-approval blocked (DEC-027); guarded endpoints; unit + e2e verified)
 - [x] P3-11 Publishing and version history. (`publication_history` + immutable `lesson_versions` + migration; single-transaction publish of APPROVED courses behind `content.publish`, lesson snapshots (DEC-028), is_published fan-out; paginated history/version reads; unit + e2e verified)
-- [ ] P3-12 CMS integration tests.
+- [x] P3-12 CMS integration tests. (`test/cms.e2e-spec.ts` drives 401/403/400/404/409 paths and the full authoring → rejection → resubmission → approval → publication chain over HTTP, asserting `publication_history`, `lesson_versions`, `is_published` fan-out and the paginated read surface; docs/12 section 9)
 
 ## 7. Phase 4 — Student Learning
 
@@ -2793,6 +2797,62 @@ Decisions required:
 
 Next task:
 - P3-12 CMS integration tests.
+
+### Session 40 — 2026-12-24
+
+Task:
+P3-12 CMS integration tests.
+
+Status:
+DONE. Phase 3 is complete (12/12).
+
+Implemented:
+- Added `apps/api/test/cms.e2e-spec.ts`, an HTTP-only integration suite for the whole CMS:
+  - authorization matrix (401 without a token, 403 for a learner and for a reviewer trying to submit);
+  - validation paths (missing objectives, inconsistent pricing, duplicate slug, unknown course/module/
+    lesson ids, malformed lesson block, malformed multiple-choice options) asserting the documented
+    status and field-level `error.details`;
+  - full lifecycle: authoring -> submit -> freeze (409 on course, module, lesson and exercise writes) ->
+    rejection without a comment (400) and with one (course back to DRAFT) -> author edit -> resubmit ->
+    approval -> publication refused for the author and the learner (403) and for anonymous callers (401)
+    -> administrator publication;
+  - persistence assertions: one `publication_history` row with the administrator as publisher, one
+    `lesson_versions` snapshot per lesson with the original blocks, `is_published`/`version` fan-out on
+    modules, lessons and exercises, both `content_reviews` decisions and a second publication refused
+    with 409;
+  - paginated read surface: publication history and lesson versions for permitted readers (200), 403
+    without `course.read.any`, 401 without a token, 404 for unknown ids.
+- Documented the suite in `docs/12-TESTING-STRATEGY.md` section 9.
+
+Files created:
+- apps/api/test/cms.e2e-spec.ts
+
+Files modified:
+- docs/12-TESTING-STRATEGY.md, PLAN.md
+
+Files deleted:
+- none
+
+Tests (Windows 11, Node 22.23.4, pnpm 9.0.0, Docker PostgreSQL 16 on 5433):
+- E2E: `pnpm test:e2e` -> **13 suites / 59 tests passed** (3 CMS + previously 56); the CMS suite itself
+  runs in about 65 seconds.
+- Unit: `pnpm --filter @polyglot/api run test` -> 63 suites, 342 tests passed (unchanged).
+- Root gates: typecheck, lint, format:check:code, tests and build all green.
+
+Issues:
+- KI-22: Jest prints "A worker process has failed to exit gracefully and has been force exited" during
+  the `apps/api` unit run. The warning predates this task (it is present in the P3-11 run), no test
+  fails, and it still needs a `--detectOpenHandles` triage.
+- The CMS lifecycle cannot re-publish: with no unpublish/rollback endpoint the second-publication version
+  bump has no reachable HTTP path yet, so it stays covered by unit tests only.
+- Learner-facing reads of published snapshots remain P4-04.
+- KI-02 and F-01 remain unchanged; F-01 must be fixed before P5-05.
+
+Decisions required:
+- none.
+
+Next task:
+- P4-01 Public course catalogue.
 
 ## 14. Session Update Template
 
