@@ -178,6 +178,9 @@ The API keeps its own envelope and pagination types in `apps/api/src/common/`; a
 - `PATCH /api/v1/admin/exercises/:id` - update an exercise of a DRAFT course (P3-09).
 - `POST /api/v1/admin/courses/:id/submit-review` - submit a DRAFT course for review, author only (P3-10).
 - `POST /api/v1/admin/courses/:id/review` - approve or reject a course under review (P3-10).
+- `POST /api/v1/admin/courses/:id/publish` - publish an APPROVED course and snapshot lesson versions (P3-11).
+- `GET /api/v1/admin/courses/:id/publications` - paginated publication history of a course (P3-11).
+- `GET /api/v1/admin/lessons/:id/versions` - paginated immutable lesson snapshots (P3-11).
 
 #### POST /api/v1/auth/register
 
@@ -462,7 +465,7 @@ Requires `content.update`. Updates any authoring field while the parent course i
 
 Requires `content.submit_review`. The caller must be the stored author (`authorId`); a different caller is
 `PERMISSION_DENIED`. Only `DRAFT` courses can be submitted (`RESOURCE_CONFLICT` otherwise). Success is
-`200` with the course in `IN_REVIEW`.
+`201` with the course in `IN_REVIEW`.
 
 #### POST /api/v1/admin/courses/:id/review
 
@@ -472,7 +475,33 @@ Requires `content.review`. Body `{ "decision": "APPROVED" | "REJECTED", "comment
 - A reviewer equal to the course author is refused with `PERMISSION_DENIED` (DEC-027).
 - `REJECTED` requires a non-empty comment (`VALIDATION_ERROR` with `comment`); rejection returns the
   course to `DRAFT` so the author can revise and resubmit.
-- Success is `200` with `{ course, review }`; the review row is immutable (`content_reviews`).
+- Success is `201` with `{ course, review }`; the review row is immutable (`content_reviews`).
+
+#### POST /api/v1/admin/courses/:id/publish
+
+Requires `content.publish`. Status: implemented (P3-11, DEC-028).
+
+- Only `APPROVED` courses can be published; any other status is `RESOURCE_CONFLICT`.
+- Unknown ids return `RESOURCE_NOT_FOUND`.
+- In one transaction the course becomes `PUBLISHED` with `publishedAt` and `version`, every module, lesson
+  and exercise of the course is flagged `isPublished`, one `lesson_versions` snapshot per lesson is
+  written and a `publication_history` row is appended.
+- `version` keeps the current value on the first publication and increments on a later publication.
+- Success is `201` with the course projection (includes `status`, `publishedAt`, `version`).
+
+#### GET /api/v1/admin/courses/:id/publications
+
+Requires `course.read.any`. Status: implemented (P3-11).
+
+Paginated publication history of a course, newest first, items `{ id, courseId, publishedById, version,
+publishedAt }`. Unknown ids return `RESOURCE_NOT_FOUND`.
+
+#### GET /api/v1/admin/lessons/:id/versions
+
+Requires `course.read.any`. Status: implemented (P3-11).
+
+Paginated immutable lesson snapshots, newest version first, items `{ id, lessonId, version, title, summary,
+contentBlocks, estimatedMinutes, publishedAt, createdAt }`. Unknown lessons return `RESOURCE_NOT_FOUND`.
 
 Every other endpoint in this inventory is not implemented yet. This list is a proposed endpoint
 inventory, not permission to implement all endpoints immediately.

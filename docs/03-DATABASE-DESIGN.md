@@ -458,3 +458,47 @@ Workflow (DEC-027):
 - `IN_REVIEW -> APPROVED`: reviewer who is not the author.
 - `IN_REVIEW -> DRAFT` (rejection): reviewer who is not the author, with a required comment.
 - Self-approval is refused for every role; publication (`APPROVED -> PUBLISHED`) is P3-11.
+
+## 19. Publication and Lesson Versions (P3-11)
+
+Implemented by migration `20261223150000_publications`, rules from DEC-028.
+
+| Table | Purpose |
+|---|---|
+| `publication_history` | Append-only log: `course_id`, `published_by_id`, `version`, `published_at` |
+| `lesson_versions` | Immutable snapshot of a lesson at publication time |
+
+`publication_history`:
+
+| Column | Type | Rules |
+|---|---|---|
+| `id` | uuid PK | `gen_random_uuid()` |
+| `course_id` | uuid FK → `courses` | RESTRICT |
+| `published_by_id` | uuid FK → `users` | RESTRICT; the caller holding `content.publish` |
+| `version` | integer | published course version |
+| `published_at` | timestamptz(6) | UTC, default now |
+
+Index `(course_id, published_at)`. Rows are never updated or deleted.
+
+`lesson_versions`:
+
+| Column | Type | Rules |
+|---|---|---|
+| `id` | uuid PK | `gen_random_uuid()` |
+| `lesson_id` | uuid FK → `lessons` | RESTRICT |
+| `version` | integer | the lesson `version` at snapshot time |
+| `title` / `summary` | varchar(200) / varchar(500) | copied from the lesson |
+| `content_blocks` | jsonb | copied block document (DEC-025) |
+| `estimated_minutes` | integer | copied from the lesson |
+| `published_at` | timestamptz(6) | UTC |
+| `created_at` | timestamptz(6) | UTC, default now |
+
+Unique `(lesson_id, version)` and index `(lesson_id, published_at)`.
+
+Rules:
+- Publishing is a single transaction: `APPROVED -> PUBLISHED`, `published_at`, `course.version` update,
+  one snapshot per lesson, `is_published` for modules/lessons/exercises and the history row (DEC-028).
+- A snapshot row is written once per `(lesson_id, version)`; republishing the same lesson version is a
+  no-op, so history cannot duplicate.
+- Snapshots are the authoritative content for learner attempts, keeping published content stable while
+  authors edit newer versions.

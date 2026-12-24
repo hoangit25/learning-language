@@ -90,7 +90,6 @@ A lesson should support:
 - Version information.
 
 The exact block format must be designed before implementation.
-
 Approved format v1 (DEC-025): `content_blocks` is a JSON array of at most 100 blocks; text fields contain
 Markdown for inline formatting only.
 

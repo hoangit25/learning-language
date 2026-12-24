@@ -45,6 +45,12 @@ reviewer who is also the author is refused.
 Only DRAFT courses accept author edits; review and publication transitions are separate operations
 (P3-10/P3-11).
 
+Publication is implemented by P3-11 (DEC-028): it requires `content.publish`, only accepts `APPROVED`
+courses and runs as one transaction that flips the course to `PUBLISHED`, flags every module, lesson and
+exercise as published, snapshots each lesson into `lesson_versions` and appends a `publication_history`
+row. Published content is frozen for authors, and learners always read the immutable snapshot of the
+version they started, so later edits can never rewrite history.
+
 ## 4. Rules
 
 - Draft content is private to authorized staff.
