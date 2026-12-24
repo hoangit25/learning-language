@@ -381,3 +381,28 @@ Rules:
   transaction.
 - Deactivation uses `is_active` rather than soft delete. Linking vocabulary to lessons (P4-05) and
   spaced-repetition progress arrive with the learning tasks.
+
+## 16. Grammar Points (P3-08)
+
+Implemented by migration `20261223120000_grammar_points`.
+
+| Column | Type | Rules |
+|---|---|---|
+| `id` | uuid PK | `gen_random_uuid()` |
+| `language_id` | uuid FK → `languages` | RESTRICT |
+| `level_id` | uuid FK → `proficiency_levels` | RESTRICT, nullable; must belong to the same language |
+| `title` | varchar(200) | unique per language |
+| `explanation` | text | required |
+| `structure` | varchar(500) | nullable |
+| `examples` | text[] | default empty; max 10 × 300 characters |
+| `exceptions` | text | nullable |
+| `display_order` | integer | default 0; CHECK `>= 0` |
+| `is_active` | boolean | default true; deactivation instead of soft delete |
+| `created_at` / `updated_at` | timestamptz(6) | UTC |
+
+Indexes: unique `(language_id, title)`, `(language_id, is_active, display_order)`, `level_id`.
+
+Rules:
+- A level reference must belong to the same learning language as the grammar point.
+- A duplicate title per language returns `RESOURCE_CONFLICT`.
+- `display_order` controls the catalogue order; lesson linking arrives with P4-06.

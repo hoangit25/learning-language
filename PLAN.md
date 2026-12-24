@@ -9,7 +9,7 @@ Current phase: Phase 3 — Language and Content Management
 
 Overall status: IN PROGRESS
 
-Current task: P3-08
+Current task: P3-09
 
 Only one task may be actively implemented at a time.
 
@@ -55,7 +55,9 @@ Status summary (2026-12-16):
   content.create/content.update endpoints, frozen once the course leaves DRAFT.
 - Phase 3: P3-07 DONE. `vocabulary` + `vocabulary_translations` with per-language unique terms, difficulty
   bounds and replace-set translations behind guarded content endpoints.
-- `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm build` are green across all six JS workspaces (API: 279 Jest tests; e2e 38).
+- Phase 3: P3-08 DONE. `grammar_points` with optional level (validated against the language), unique titles
+  and ordered display behind guarded content endpoints.
+- `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm build` are green across all six JS workspaces (API: 292 Jest tests; e2e 43).
 - Environment validation has exactly one schema (`packages/shared-config` -> compiled `dist/`); `apps/api` is a thin adapter (P1-11).
 - CI (`.github/workflows/ci.yml`) targets `master`, requires no secret, and is **verified on GitHub
   Actions** (run 50014681701, 2026-12-17: quality gates, unit + e2e tests, Python tests, audit and
@@ -138,7 +140,7 @@ Acceptance:
 - [x] P3-05 Course module management. (`course_modules` + migration with display_order CHECK; guarded add/edit endpoints; modules frozen once the course leaves DRAFT (DEC-024); unit + e2e verified)
 - [x] P3-06 Lesson management. (`lessons` + migration with CHECK constraints; approved JSON block format v1 (DEC-025) with deep validation; guarded content.create/content.update endpoints, frozen after DRAFT; unit + e2e verified)
 - [x] P3-07 Vocabulary management. (`vocabulary` + `vocabulary_translations` + migration with difficulty CHECK; per-language unique terms; replace-set translations in one transaction; guarded content.create/content.update; unit + e2e verified)
-- [ ] P3-08 Grammar management.
+- [x] P3-08 Grammar management. (`grammar_points` + migration with display_order CHECK; optional level validated against the grammar language, unique title per language; guarded content.create/content.update; unit + e2e verified)
 - [ ] P3-09 Exercise management.
 - [ ] P3-10 Content review workflow.
 - [ ] P3-11 Publishing and version history.
@@ -2536,6 +2538,64 @@ Decisions required:
 
 Next task:
 - P3-08 Grammar management.
+
+### Session 36 — 2026-12-23
+
+Task:
+P3-08 Grammar management.
+
+Status:
+DONE.
+
+Implemented:
+- Prisma `GrammarPoint` model and migration `20261223120000_grammar_points`: language FK (RESTRICT),
+  nullable level FK (RESTRICT, must belong to the same language), title unique per language,
+  explanation, structure, `examples` text[], exceptions, display_order (CHECK `>= 0`), `is_active`, UTC
+  timestamps, indexes `(language_id, is_active, display_order)` and `level_id`. Hand-written migration +
+  `migrate deploy`, consistent with the drift workaround.
+- Guarded authoring API:
+  - `POST /api/v1/admin/grammar` (`content.create`);
+  - `PATCH /api/v1/admin/grammar/:id` (`content.update`, `levelId: null` clears the level).
+  - Inactive language and cross-language levels return `VALIDATION_ERROR` with the offending field;
+    duplicate title returns `RESOURCE_CONFLICT`; unknown id returns `RESOURCE_NOT_FOUND`.
+- DTO validation: trimmed title 1–200, explanation 1–10,000, structure ≤500, examples ≤10 × 300,
+  exceptions ≤2000, displayOrder ≥0.
+- Tests: repository (reference queries, duplicate mapping), service (defaults, language/level validation,
+  clearing the level), controller (normalisation, DTO rejection, error mapping) and a real-database e2e
+  suite with CONTENT_EDITOR/STUDENT accounts.
+
+Files created:
+- apps/api/src/modules/grammar/grammar.types.ts, grammar.repository.ts, grammar.service.ts,
+  grammar.controller.ts, grammar.module.ts, dto/grammar.dto.ts and the three spec files
+- apps/api/test/grammar.e2e-spec.ts
+- apps/api/prisma/migrations/20261223120000_grammar_points/migration.sql
+
+Files modified:
+- apps/api/prisma/schema.prisma, apps/api/src/app.module.ts,
+  docs/03-DATABASE-DESIGN.md, docs/04-API-SPECIFICATION.md, PLAN.md
+
+Files deleted:
+- none
+
+Tests (Windows 11, Node 22.23.4, pnpm 9.0.0, Docker PostgreSQL 16 on 5433):
+- Unit: `pnpm --filter @polyglot/api run test` -> **53 suites, 292 tests passed** (was 279).
+- E2E: `pnpm test:e2e` -> **9 suites / 43 tests passed** (5 grammar + 5 vocabulary + 5 lessons + 5 modules +
+  5 courses + 3 categories + 5 frameworks + 4 languages + 6 auth).
+- Root gates: typecheck, lint, format:check:code, tests and build all green.
+
+Issues:
+- Grammar references inside lessons are P4-06; there is no public grammar reader yet.
+- No delete/deactivate endpoint for grammar points (not in the approved inventory).
+- Drift note (Session 33) still applies: hand-written migrations + `migrate deploy`.
+- P3-09 (exercise management) is blocked by **OD-LEARN-07** (exercise types, answer format, grading) and
+  **OD-DATA-04** (exercise question type model); both remain OPEN.
+- KI-02 and F-01 remain unchanged; F-01 must be fixed before P5-05.
+
+Decisions required:
+- OD-LEARN-07 and OD-DATA-04 before P3-09.
+
+Next task:
+- P3-09 Exercise management (blocked until the exercise type and question model decisions are approved).
 
 ## 14. Session Update Template
 

@@ -8,6 +8,7 @@ import { CategoriesModule } from './modules/categories/categories.module';
 import { CourseModulesModule } from './modules/course-modules/course-modules.module';
 import { CoursesModule } from './modules/courses/courses.module';
 import { FrameworksModule } from './modules/frameworks/frameworks.module';
+import { GrammarModule } from './modules/grammar/grammar.module';
 import { HealthModule } from './modules/health/health.module';
 import { LanguagesModule } from './modules/languages/languages.module';
 import { LessonsModule } from './modules/lessons/lessons.module';
@@ -34,6 +35,7 @@ import { PrismaModule } from './prisma/prisma.module';
     CourseModulesModule,
     LessonsModule,
     VocabularyModule,
+    GrammarModule,
   ],
 })
 export class AppModule {}

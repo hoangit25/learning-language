@@ -149,6 +149,7 @@ model Language {
   categories CourseCategory[]
   courses    Course[]
   vocabulary Vocabulary[]
+  grammarPoints GrammarPoint[]
 
   @@index([isActive, displayOrder])
   @@map("languages")
@@ -208,6 +209,7 @@ model ProficiencyLevel {
 
   frameworkVersion FrameworkVersion @relation(fields: [frameworkVersionId], references: [id], onDelete: Restrict)
   courses          Course[]
+  grammarPoints    GrammarPoint[]
 
   @@unique([frameworkVersionId, code])
   @@index([frameworkVersionId, displayOrder])
@@ -369,5 +371,29 @@ model VocabularyTranslation {
   @@unique([vocabularyId, languageCode])
   @@index([vocabularyId])
   @@map("vocabulary_translations")
+}
+
+/// Grammar point for one language (P3-08), optionally tied to a proficiency level.
+model GrammarPoint {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  languageId   String   @map("language_id") @db.Uuid
+  levelId      String?  @map("level_id") @db.Uuid
+  title        String   @db.VarChar(200)
+  explanation  String   @db.Text
+  structure    String?  @db.VarChar(500)
+  examples     String[] @default([])
+  exceptions   String?  @db.Text
+  displayOrder Int      @default(0) @map("display_order")
+  isActive     Boolean  @default(true) @map("is_active")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  language Language          @relation(fields: [languageId], references: [id], onDelete: Restrict)
+  level    ProficiencyLevel? @relation(fields: [levelId], references: [id], onDelete: Restrict)
+
+  @@unique([languageId, title])
+  @@index([languageId, isActive, displayOrder])
+  @@index([levelId])
+  @@map("grammar_points")
 }
 
