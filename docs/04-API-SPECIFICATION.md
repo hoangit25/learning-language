@@ -172,6 +172,8 @@ The API keeps its own envelope and pagination types in `apps/api/src/common/`; a
 - `PATCH /api/v1/admin/lessons/:id` - update a lesson of a DRAFT course (P3-06).
 - `POST /api/v1/admin/vocabulary` - create a vocabulary entry with translations (P3-07).
 - `PATCH /api/v1/admin/vocabulary/:id` - update a vocabulary entry; translations are replaced when sent (P3-07).
+- `POST /api/v1/admin/grammar` - create a grammar point (P3-08).
+- `PATCH /api/v1/admin/grammar/:id` - update a grammar point (P3-08).
 
 #### POST /api/v1/auth/register
 
@@ -420,6 +422,20 @@ match `^[a-z]{2,3}(-[A-Z]{2})?$`. Success is `201` with the entry and its transl
 Requires `content.update`. Updates editable fields (`term`, `reading`, `partOfSpeech`, `definition`,
 `examples`, `difficulty`, `tags`). Sending `translations` replaces the whole translation set in one
 transaction; omitting it keeps the current translations. Unknown ids return `RESOURCE_NOT_FOUND`.
+
+#### POST /api/v1/admin/grammar
+
+Requires `content.create`. Body: `languageId`, optional `levelId`, `title`, `explanation`, optional
+`structure`, `examples` (≤10), `exceptions` and `displayOrder` (≥0).
+
+Rules: the language must be active; a level must belong to that language (`VALIDATION_ERROR` with
+`levelId`); `title` is unique per language (`RESOURCE_CONFLICT`). Success is `201` with the grammar point.
+
+#### PATCH /api/v1/admin/grammar/:id
+
+Requires `content.update`. Updates `title`, `explanation`, `structure`, `examples`, `exceptions`,
+`displayOrder` and `levelId`; sending `levelId: null` clears the level. A level from another language is
+rejected with `VALIDATION_ERROR`. Unknown ids return `RESOURCE_NOT_FOUND`.
 
 Every other endpoint in this inventory is not implemented yet. This list is a proposed endpoint
 inventory, not permission to implement all endpoints immediately.
