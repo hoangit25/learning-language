@@ -9,7 +9,7 @@ Current phase: Phase 3 — Language and Content Management
 
 Overall status: IN PROGRESS
 
-Current task: P3-11
+Current task: P3-12
 
 Only one task may be actively implemented at a time.
 
@@ -61,7 +61,10 @@ Status summary (2026-12-16):
   OD-LEARN-07/OD-DATA-04 closed), staff-only answers and DRAFT freeze.
 - Phase 3: P3-10 DONE. Course submit/review workflow with author tracking, immutable `content_reviews`,
   rejection back to DRAFT with a required comment and self-approval blocked (DEC-027).
-- `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm build` are green across all six JS workspaces (API: 328 Jest tests; e2e 52).
+- Phase 3: P3-11 DONE. Publication of APPROVED courses in one transaction with `publication_history`,
+  immutable `lesson_versions` snapshots (DEC-028, OD-LEARN-08 closed), published fan-out and paginated
+  history/version reads.
+- `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm build` are green across all six JS workspaces (API: 342 Jest tests; e2e 56).
 - Environment validation has exactly one schema (`packages/shared-config` -> compiled `dist/`); `apps/api` is a thin adapter (P1-11).
 - CI (`.github/workflows/ci.yml`) targets `master`, requires no secret, and is **verified on GitHub
   Actions** (run 50014681701, 2026-12-17: quality gates, unit + e2e tests, Python tests, audit and
@@ -147,7 +150,7 @@ Acceptance:
 - [x] P3-08 Grammar management. (`grammar_points` + migration with display_order CHECK; optional level validated against the grammar language, unique title per language; guarded content.create/content.update; unit + e2e verified)
 - [x] P3-09 Exercise management. (Single-question `exercises` + `exercise_type` enum + migration with point/order CHECKs; MCQ/FILL_IN_BLANK/TRUE_FALSE validated by one deep validator (DEC-026); guarded content.create/content.update with DRAFT freeze; unit + e2e verified)
 - [x] P3-10 Content review workflow. (`courses.author_id` + immutable `content_reviews` + migration; author-only submit, reviewer approve/reject with required rejection comment, self-approval blocked (DEC-027); guarded endpoints; unit + e2e verified)
-- [ ] P3-11 Publishing and version history.
+- [x] P3-11 Publishing and version history. (`publication_history` + immutable `lesson_versions` + migration; single-transaction publish of APPROVED courses behind `content.publish`, lesson snapshots (DEC-028), is_published fan-out; paginated history/version reads; unit + e2e verified)
 - [ ] P3-12 CMS integration tests.
 
 ## 7. Phase 4 — Student Learning
@@ -2728,6 +2731,66 @@ Decisions required:
 
 Next task:
 - P3-11 Publishing and version history.
+
+### Session 39 — 2026-12-23
+
+Task:
+P3-11 Publishing and version history.
+
+Status:
+DONE.
+
+Implemented:
+- Owner approved OD-LEARN-08 as DEC-028: every publication writes immutable `lesson_versions` snapshots
+  (the published copy is never mutated) and appends a `publication_history` row.
+- Prisma changes and migration `20261223150000_publications`:
+  - `lesson_versions` (lesson FK RESTRICT, version, title, summary, `content_blocks` jsonb,
+    estimated_minutes, published_at) with unique `(lesson_id, version)` and index
+    `(lesson_id, published_at)`;
+  - `publication_history` (course FK RESTRICT, published_by FK users RESTRICT, version, published_at)
+    with index `(course_id, published_at)`.
+- Guarded endpoints:
+  - `POST /api/v1/admin/courses/:id/publish` (`content.publish`): APPROVED courses only; one transaction
+    flips the course to PUBLISHED and sets `published_at`, increments the published version when the course
+    had already been published, flags every module/lesson/exercise as published, snapshots every lesson and
+    appends the history row;
+  - `GET /api/v1/admin/courses/:id/publications` and `GET /api/v1/admin/lessons/:id/versions`
+    (`course.read.any`), paginated and newest first.
+
+Files created:
+- apps/api/src/modules/publications/publication.types.ts, publications.repository.ts,
+  publications.service.ts, publications.controller.ts, publications.module.ts and the three spec files
+- apps/api/test/publications.e2e-spec.ts
+- apps/api/prisma/migrations/20261223150000_publications/migration.sql
+
+Files modified:
+- apps/api/prisma/schema.prisma, apps/api/src/app.module.ts, docs/03-DATABASE-DESIGN.md,
+  docs/04-API-SPECIFICATION.md, docs/06-LEARNING-DOMAIN.md, docs/07-CONTENT-CMS-WORKFLOW.md,
+  docs/16-DECISION-LOG.md, docs/17-OPEN-DECISIONS.md, PLAN.md
+
+Files deleted:
+- none
+
+Tests (Windows 11, Node 22.23.4, pnpm 9.0.0, Docker PostgreSQL 16 on 5433):
+- Unit: `pnpm --filter @polyglot/api run test` -> **63 suites, 342 tests passed** (was 328).
+- E2E: `pnpm test:e2e` -> **12 suites / 56 tests passed** (4 publications + 4 reviews + 5 exercises +
+  5 grammar + 5 vocabulary + 5 lessons + 5 modules + 5 courses + 3 categories + 5 frameworks +
+  4 languages + 6 auth).
+- Root gates: typecheck, lint, format:check:code, tests and build all green; `prisma migrate deploy`
+  applied the new migration to the e2e database.
+
+Issues:
+- Learners still read lessons through staff-only endpoints; the learner-facing reader that serves the
+  published snapshot belongs to P4-04.
+- No unpublish or rollback endpoint exists (not part of the approved endpoint inventory).
+- Drift note (Session 33) still applies: hand-written migrations + `migrate deploy`.
+- KI-02 and F-01 remain unchanged; F-01 must be fixed before P5-05.
+
+Decisions required:
+- none (OD-LEARN-08 is closed by DEC-028).
+
+Next task:
+- P3-12 CMS integration tests.
 
 ## 14. Session Update Template
 

@@ -65,7 +65,7 @@ The source documents remain authoritative for the exact wording and scope of eac
 | OD-LEARN-05 | Score calculation rules | OPEN | P4-08 | docs/06-LEARNING-DOMAIN.md section 11 |
 | OD-LEARN-06 | Reattempt policy | OPEN | P4-08 | docs/06-LEARNING-DOMAIN.md section 11 |
 | OD-LEARN-07 | Exercise types included in the initial scope, with answer format and grading strategy per type | APPROVED | ~~P3-09, P4-07~~ | docs/06-LEARNING-DOMAIN.md section 9; resolved by DEC-026 (MULTIPLE_CHOICE, FILL_IN_BLANK, TRUE_FALSE, 2026-12-23) |
-| OD-LEARN-08 | Detailed lesson versioning strategy | OPEN | P3-11 | docs/03-DATABASE-DESIGN.md section 7 |
+| OD-LEARN-08 | Detailed lesson versioning strategy | APPROVED | ~~P3-11~~ | docs/03-DATABASE-DESIGN.md section 7; resolved by DEC-028 (immutable `lesson_versions` snapshots per publication, 2026-12-23) |
 
 ## 6. Data and Database
 

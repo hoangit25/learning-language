@@ -14,6 +14,7 @@ import { GrammarModule } from './modules/grammar/grammar.module';
 import { HealthModule } from './modules/health/health.module';
 import { LanguagesModule } from './modules/languages/languages.module';
 import { LessonsModule } from './modules/lessons/lessons.module';
+import { PublicationsModule } from './modules/publications/publications.module';
 import { UsersModule } from './modules/users/users.module';
 import { VocabularyModule } from './modules/vocabulary/vocabulary.module';
 import { PrismaModule } from './prisma/prisma.module';
@@ -36,6 +37,7 @@ import { PrismaModule } from './prisma/prisma.module';
     CoursesModule,
     CourseModulesModule,
     CourseReviewsModule,
+    PublicationsModule,
     LessonsModule,
     VocabularyModule,
     GrammarModule,

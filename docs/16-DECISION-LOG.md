@@ -594,6 +594,36 @@ Consequences:
 Affected documents:
 docs/03-DATABASE-DESIGN.md, docs/04-API-SPECIFICATION.md, docs/07-CONTENT-CMS-WORKFLOW.md, PLAN.md.
 
+## DEC-028: Course publication and lesson version snapshots
+
+Status: APPROVED
+
+Date: 2026-12-23
+
+Approved by: Project owner (chat approval, 2026-12-23).
+
+Decision:
+- Publishing transitions `APPROVED -> PUBLISHED`, sets `published_at`, marks every module, lesson and
+  exercise of the course as published and writes a `publication_history` row in one transaction.
+- Only `APPROVED` courses can be published (`RESOURCE_CONFLICT` otherwise) by a caller holding
+  `content.publish`.
+- `course.version` is the published version number: the first publication keeps the current value, and a
+  later publication increments it.
+- Lesson versioning uses immutable snapshots (OD-LEARN-08): each publication inserts one `lesson_versions`
+  row per lesson (`version`, title, summary, `content_blocks`, estimated minutes, published_at). Later
+  attempts can reference the snapshot id, so published content never changes under a learner.
+- Publication history is append-only (`course`, `published_by`, `version`, `published_at`).
+- Staff can read publication history and lesson versions (`course.read.any`).
+
+Consequences:
+- Republishing after further edits is possible once the edit workflow for published content is introduced;
+  this task only exposes publication of `APPROVED` courses.
+- Public catalogue reads remain P4-01 and only expose `PUBLISHED` courses.
+
+Affected documents:
+docs/03-DATABASE-DESIGN.md, docs/04-API-SPECIFICATION.md, docs/06-LEARNING-DOMAIN.md,
+docs/07-CONTENT-CMS-WORKFLOW.md, docs/17-OPEN-DECISIONS.md (OD-LEARN-08), PLAN.md.
+
 ## New Decision Template
 
 ### DEC-XXX: Title
