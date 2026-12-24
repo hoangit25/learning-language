@@ -170,6 +170,8 @@ The API keeps its own envelope and pagination types in `apps/api/src/common/`; a
 - `PATCH /api/v1/admin/modules/:id` - update a module of a DRAFT course (P3-05).
 - `POST /api/v1/admin/modules/:moduleId/lessons` - add a lesson to a DRAFT course module (P3-06).
 - `PATCH /api/v1/admin/lessons/:id` - update a lesson of a DRAFT course (P3-06).
+- `POST /api/v1/admin/vocabulary` - create a vocabulary entry with translations (P3-07).
+- `PATCH /api/v1/admin/vocabulary/:id` - update a vocabulary entry; translations are replaced when sent (P3-07).
 
 #### POST /api/v1/auth/register
 
@@ -402,6 +404,22 @@ module is `RESOURCE_NOT_FOUND`, a non-DRAFT course is `RESOURCE_CONFLICT`, a dup
 Requires the `content.update` permission. Updates metadata and/or `contentBlocks` while the parent course
 is `DRAFT`; published or archived courses return `RESOURCE_CONFLICT`. An unknown lesson returns
 `RESOURCE_NOT_FOUND`.
+
+#### POST /api/v1/admin/vocabulary
+
+Requires `content.create`. Body: `languageId`, `term`, optional `reading`/`partOfSpeech`, `definition`,
+optional `examples` (≤10), `difficulty` (1–5, default 1), `tags` (≤10) and optional `translations`
+(≤10 entries of `{ languageCode, translation, notes? }`).
+
+Rules: the language must be active; a term is unique per language (`RESOURCE_CONFLICT` otherwise); each
+translation language may appear once (`VALIDATION_ERROR` with `translations[i].languageCode`); ISO codes
+match `^[a-z]{2,3}(-[A-Z]{2})?$`. Success is `201` with the entry and its translations ordered by code.
+
+#### PATCH /api/v1/admin/vocabulary/:id
+
+Requires `content.update`. Updates editable fields (`term`, `reading`, `partOfSpeech`, `definition`,
+`examples`, `difficulty`, `tags`). Sending `translations` replaces the whole translation set in one
+transaction; omitting it keeps the current translations. Unknown ids return `RESOURCE_NOT_FOUND`.
 
 Every other endpoint in this inventory is not implemented yet. This list is a proposed endpoint
 inventory, not permission to implement all endpoints immediately.

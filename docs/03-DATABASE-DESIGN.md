@@ -365,3 +365,19 @@ Rules:
   their lessons.
 - Deleting a module is restricted while lessons exist; vocabulary, grammar and exercise references are
   added by later tasks.
+
+## 15. Vocabulary (P3-07)
+
+Implemented by migration `20261223110000_vocabulary`.
+
+| Table | Key columns | Rules |
+|---|---|---|
+| `vocabulary` | `id`, `language_id` FK → `languages`, `term`, `reading`, `part_of_speech`, `definition`, `examples` text[], `difficulty`, `tags` text[], `is_active` | `term` varchar(200), unique per language; `difficulty` default 1 with CHECK 1–5; index `(language_id, is_active)` |
+| `vocabulary_translations` | `id`, `vocabulary_id` FK → `vocabulary`, `language_code`, `translation`, `notes` | `language_code` varchar(10) ISO value (not a FK, because translation languages such as `vi` are not necessarily learning languages); unique `(vocabulary_id, language_code)`; index `vocabulary_id` |
+
+Rules:
+- A term is unique per learning language; a duplicate returns `RESOURCE_CONFLICT`.
+- Translations are managed as a set: an update that sends `translations` replaces the whole set in one
+  transaction.
+- Deactivation uses `is_active` rather than soft delete. Linking vocabulary to lessons (P4-05) and
+  spaced-repetition progress arrive with the learning tasks.

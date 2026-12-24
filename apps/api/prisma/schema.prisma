@@ -148,6 +148,7 @@ model Language {
   frameworks LearningFramework[]
   categories CourseCategory[]
   courses    Course[]
+  vocabulary Vocabulary[]
 
   @@index([isActive, displayOrder])
   @@map("languages")
@@ -326,5 +327,47 @@ model Lesson {
   @@unique([moduleId, slug])
   @@index([moduleId, displayOrder])
   @@map("lessons")
+}
+
+/// Vocabulary entry for one language (P3-07). Terms are unique per language; translations are
+/// stored separately so a term can be explained in Vietnamese and other languages.
+model Vocabulary {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  languageId   String   @map("language_id") @db.Uuid
+  term         String   @db.VarChar(200)
+  reading      String?  @db.VarChar(200)
+  partOfSpeech String?  @map("part_of_speech") @db.VarChar(50)
+  definition   String   @db.Text
+  examples     String[] @default([])
+  difficulty   Int      @default(1)
+  tags         String[] @default([])
+  isActive     Boolean  @default(true) @map("is_active")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  language     Language                @relation(fields: [languageId], references: [id], onDelete: Restrict)
+  translations VocabularyTranslation[]
+
+  @@unique([languageId, term])
+  @@index([languageId, isActive])
+  @@map("vocabulary")
+}
+
+/// Translation of a vocabulary term. `languageCode` is an ISO code stored as a string because
+/// translation languages (e.g. `vi`) are not necessarily supported learning languages.
+model VocabularyTranslation {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  vocabularyId String   @map("vocabulary_id") @db.Uuid
+  languageCode String   @map("language_code") @db.VarChar(10)
+  translation  String   @db.VarChar(500)
+  notes        String?  @db.Text
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  vocabulary Vocabulary @relation(fields: [vocabularyId], references: [id], onDelete: Restrict)
+
+  @@unique([vocabularyId, languageCode])
+  @@index([vocabularyId])
+  @@map("vocabulary_translations")
 }
 
