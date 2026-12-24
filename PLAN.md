@@ -9,7 +9,7 @@ Current phase: Phase 3 — Language and Content Management
 
 Overall status: IN PROGRESS
 
-Current task: P3-07
+Current task: P3-08
 
 Only one task may be actively implemented at a time.
 
@@ -53,7 +53,9 @@ Status summary (2026-12-16):
   leaves DRAFT.
 - Phase 3: P3-06 DONE. `lessons` with JSON block content v1 (DEC-025, OD-LEARN-01 closed) behind guarded
   content.create/content.update endpoints, frozen once the course leaves DRAFT.
-- `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm build` are green across all six JS workspaces (API: 263 Jest tests; e2e 33).
+- Phase 3: P3-07 DONE. `vocabulary` + `vocabulary_translations` with per-language unique terms, difficulty
+  bounds and replace-set translations behind guarded content endpoints.
+- `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm build` are green across all six JS workspaces (API: 279 Jest tests; e2e 38).
 - Environment validation has exactly one schema (`packages/shared-config` -> compiled `dist/`); `apps/api` is a thin adapter (P1-11).
 - CI (`.github/workflows/ci.yml`) targets `master`, requires no secret, and is **verified on GitHub
   Actions** (run 50014681701, 2026-12-17: quality gates, unit + e2e tests, Python tests, audit and
@@ -135,7 +137,7 @@ Acceptance:
 - [x] P3-04 Course management. (`courses` model + `course_status` enum + migration with CHECK constraints; guarded admin create/update with language/category/level and pricing validation, DRAFT-only edits; ARCHIVED semantics DEC-024; unit + e2e verified)
 - [x] P3-05 Course module management. (`course_modules` + migration with display_order CHECK; guarded add/edit endpoints; modules frozen once the course leaves DRAFT (DEC-024); unit + e2e verified)
 - [x] P3-06 Lesson management. (`lessons` + migration with CHECK constraints; approved JSON block format v1 (DEC-025) with deep validation; guarded content.create/content.update endpoints, frozen after DRAFT; unit + e2e verified)
-- [ ] P3-07 Vocabulary management.
+- [x] P3-07 Vocabulary management. (`vocabulary` + `vocabulary_translations` + migration with difficulty CHECK; per-language unique terms; replace-set translations in one transaction; guarded content.create/content.update; unit + e2e verified)
 - [ ] P3-08 Grammar management.
 - [ ] P3-09 Exercise management.
 - [ ] P3-10 Content review workflow.
@@ -2469,6 +2471,71 @@ Decisions required:
 
 Next task:
 - P3-07 Vocabulary management.
+
+### Session 35 — 2026-12-23
+
+Task:
+P3-07 Vocabulary management.
+
+Status:
+DONE.
+
+Implemented:
+- Prisma `Vocabulary` + `VocabularyTranslation` models and migration `20261223110000_vocabulary`:
+  - vocabulary: language FK (RESTRICT), term varchar(200) unique per language, reading, part of speech,
+    definition, `examples`/`tags` text[], difficulty (default 1, CHECK 1–5), `is_active`, UTC timestamps,
+    index `(language_id, is_active)`;
+  - translations: vocabulary FK (RESTRICT), ISO `language_code` varchar(10) (deliberately not a FK because
+    translation languages such as `vi` are not learning languages), translation varchar(500), notes,
+    unique `(vocabulary_id, language_code)`.
+  - Hand-written migration + `migrate deploy`, consistent with the drift workaround from Session 33.
+- Guarded authoring API:
+  - `POST /api/v1/admin/vocabulary` (`content.create`) creates an entry with nested translations;
+  - `PATCH /api/v1/admin/vocabulary/:id` (`content.update`) updates scalars and replaces the translation
+    set in one transaction when `translations` is sent;
+  - duplicate term → `RESOURCE_CONFLICT`; duplicate translation language → field-level
+    `VALIDATION_ERROR` (`translations[i].languageCode`); inactive language → `VALIDATION_ERROR`; unknown id
+    → `RESOURCE_NOT_FOUND`.
+- DTO validation: ISO language code pattern `^[a-z]{2,3}(-[A-Z]{2})?$` with lowercasing, difficulty 1–5,
+  bounded examples/tags/translations.
+- Tests: repository (nested create, duplicate mapping by constraint target, transactional translation
+  replacement), service (defaults, language and duplicate-translation errors, partial update semantics),
+  controller (normalisation, validation, 404/409 mapping) and a real-database e2e suite with
+  CONTENT_EDITOR/STUDENT accounts.
+
+Files created:
+- apps/api/src/modules/vocabulary/vocabulary.types.ts, vocabulary.repository.ts, vocabulary.service.ts,
+  vocabulary.controller.ts, vocabulary.module.ts, dto/vocabulary.dto.ts and the three spec files
+- apps/api/test/vocabulary.e2e-spec.ts
+- apps/api/prisma/migrations/20261223110000_vocabulary/migration.sql
+
+Files modified:
+- apps/api/prisma/schema.prisma, apps/api/src/app.module.ts,
+  docs/03-DATABASE-DESIGN.md, docs/04-API-SPECIFICATION.md, PLAN.md
+
+Files deleted:
+- none
+
+Tests (Windows 11, Node 22.23.4, pnpm 9.0.0, Docker PostgreSQL 16 on 5433):
+- Unit: `pnpm --filter @polyglot/api run test` -> **50 suites, 279 tests passed** (was 263).
+- E2E: `pnpm test:e2e` -> **8 suites / 38 tests passed** (5 vocabulary + 5 lessons + 5 modules + 5 courses +
+  3 categories + 5 frameworks + 4 languages + 6 auth).
+- Root gates: typecheck, lint, format:check:code, tests and build all green.
+
+Issues:
+- Vocabulary-to-lesson linking (and spaced repetition) belongs to P4-05; there is no public vocabulary
+  reader yet.
+- Translations are a replace-set operation; there is no per-language patch endpoint in the approved
+  inventory.
+- `is_active` is stored but not toggled by any admin endpoint yet (inventory does not include it).
+- Drift note (Session 33) still applies: hand-written migrations + `migrate deploy`.
+- KI-02 and F-01 remain unchanged; F-01 must be fixed before P5-05.
+
+Decisions required:
+- None blocking P3-08 (Grammar management).
+
+Next task:
+- P3-08 Grammar management.
 
 ## 14. Session Update Template
 

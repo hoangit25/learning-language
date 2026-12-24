@@ -12,6 +12,7 @@ import { HealthModule } from './modules/health/health.module';
 import { LanguagesModule } from './modules/languages/languages.module';
 import { LessonsModule } from './modules/lessons/lessons.module';
 import { UsersModule } from './modules/users/users.module';
+import { VocabularyModule } from './modules/vocabulary/vocabulary.module';
 import { PrismaModule } from './prisma/prisma.module';
 
 @Module({
@@ -32,6 +33,7 @@ import { PrismaModule } from './prisma/prisma.module';
     CoursesModule,
     CourseModulesModule,
     LessonsModule,
+    VocabularyModule,
   ],
 })
 export class AppModule {}
