@@ -2838,6 +2838,8 @@ Tests (Windows 11, Node 22.23.4, pnpm 9.0.0, Docker PostgreSQL 16 on 5433):
   runs in about 65 seconds.
 - Unit: `pnpm --filter @polyglot/api run test` -> 63 suites, 342 tests passed (unchanged).
 - Root gates: typecheck, lint, format:check:code, tests and build all green.
+- CI: pull request #13 -> 5/5 jobs success (run 51629307369); `master` after squash-merge
+  (`425ce08`) -> 5/5 jobs success (run 51629697628).
 
 Issues:
 - KI-22: Jest prints "A worker process has failed to exit gracefully and has been force exited" during
