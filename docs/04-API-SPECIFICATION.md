@@ -174,6 +174,8 @@ The API keeps its own envelope and pagination types in `apps/api/src/common/`; a
 - `PATCH /api/v1/admin/vocabulary/:id` - update a vocabulary entry; translations are replaced when sent (P3-07).
 - `POST /api/v1/admin/grammar` - create a grammar point (P3-08).
 - `PATCH /api/v1/admin/grammar/:id` - update a grammar point (P3-08).
+- `POST /api/v1/admin/lessons/:lessonId/exercises` - add an exercise to a DRAFT course lesson (P3-09).
+- `PATCH /api/v1/admin/exercises/:id` - update an exercise of a DRAFT course (P3-09).
 
 #### POST /api/v1/auth/register
 
@@ -436,6 +438,23 @@ Rules: the language must be active; a level must belong to that language (`VALID
 Requires `content.update`. Updates `title`, `explanation`, `structure`, `examples`, `exceptions`,
 `displayOrder` and `levelId`; sending `levelId: null` clears the level. A level from another language is
 rejected with `VALIDATION_ERROR`. Unknown ids return `RESOURCE_NOT_FOUND`.
+
+#### POST /api/v1/admin/lessons/:lessonId/exercises
+
+Requires `content.create`. Adds a single-question exercise to a lesson of a **DRAFT** course.
+
+Body: `type` (`MULTIPLE_CHOICE`, `FILL_IN_BLANK` or `TRUE_FALSE`), `prompt`, type-specific `options` and
+`correctAnswer` (DEC-026), optional `explanation`, `points` (1–100, default 1) and `displayOrder` (≥0).
+
+Content violations return `400 VALIDATION_ERROR` with paths such as `options[1].id` or
+`correctAnswer.optionId`; an unknown lesson is `RESOURCE_NOT_FOUND`; a non-DRAFT course is
+`RESOURCE_CONFLICT`. `correctAnswer` is included in the staff response.
+
+#### PATCH /api/v1/admin/exercises/:id
+
+Requires `content.update`. Updates any authoring field while the parent course is `DRAFT`; the merged
+`type`/`options`/`correctAnswer` combination is re-validated. Published or archived courses return
+`RESOURCE_CONFLICT`; unknown ids return `RESOURCE_NOT_FOUND`.
 
 Every other endpoint in this inventory is not implemented yet. This list is a proposed endpoint
 inventory, not permission to implement all endpoints immediately.

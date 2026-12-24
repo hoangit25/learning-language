@@ -64,7 +64,7 @@ The source documents remain authoritative for the exact wording and scope of eac
 | OD-LEARN-04 | Course completion condition | OPEN | P4-09 | docs/06-LEARNING-DOMAIN.md section 11 |
 | OD-LEARN-05 | Score calculation rules | OPEN | P4-08 | docs/06-LEARNING-DOMAIN.md section 11 |
 | OD-LEARN-06 | Reattempt policy | OPEN | P4-08 | docs/06-LEARNING-DOMAIN.md section 11 |
-| OD-LEARN-07 | Exercise types included in the initial scope, with answer format and grading strategy per type | OPEN | P3-09, P4-07 | docs/06-LEARNING-DOMAIN.md section 9 |
+| OD-LEARN-07 | Exercise types included in the initial scope, with answer format and grading strategy per type | APPROVED | ~~P3-09, P4-07~~ | docs/06-LEARNING-DOMAIN.md section 9; resolved by DEC-026 (MULTIPLE_CHOICE, FILL_IN_BLANK, TRUE_FALSE, 2026-12-23) |
 | OD-LEARN-08 | Detailed lesson versioning strategy | OPEN | P3-11 | docs/03-DATABASE-DESIGN.md section 7 |
 
 ## 6. Data and Database
@@ -74,7 +74,7 @@ The source documents remain authoritative for the exact wording and scope of eac
 | OD-DATA-01 | ORM or query layer selection | APPROVED | ~~P1-06~~ | docs/03-DATABASE-DESIGN.md section 7; resolved by DEC-007 (Prisma, 2026-12-14) |
 | OD-DATA-02 | Primary key strategy (UUID or another approach) | APPROVED | ~~P2-01~~ | docs/03-DATABASE-DESIGN.md section 7; resolved by DEC-008 (UUID, 2026-12-14) |
 | OD-DATA-03 | Soft-delete policy per entity | APPROVED | ~~P2-01~~ | docs/03-DATABASE-DESIGN.md section 7; resolved by DEC-015 (users and learning content only, 2026-12-16) |
-| OD-DATA-04 | Exercise question type model | OPEN | P3-09 | docs/03-DATABASE-DESIGN.md section 7 |
+| OD-DATA-04 | Exercise question type model | APPROVED | ~~P3-09~~ | docs/03-DATABASE-DESIGN.md section 7; resolved by DEC-026 (single-question exercise with jsonb options/answer, 2026-12-23) |
 | OD-DATA-05 | Data retention and deletion policy | OPEN | P8-04, P7-03 | docs/03-DATABASE-DESIGN.md section 7 |
 | OD-DATA-06 | Database naming convention (single convention applied consistently) | APPROVED | ~~P2-02~~ | docs/14-CODING-STANDARDS.md section 6; resolved by DEC-015 (snake_case via Prisma @@map/@map, 2026-12-16) |
 

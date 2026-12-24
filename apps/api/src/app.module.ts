@@ -7,6 +7,7 @@ import { AuthorizationModule } from './modules/authorization/authorization.modul
 import { CategoriesModule } from './modules/categories/categories.module';
 import { CourseModulesModule } from './modules/course-modules/course-modules.module';
 import { CoursesModule } from './modules/courses/courses.module';
+import { ExercisesModule } from './modules/exercises/exercises.module';
 import { FrameworksModule } from './modules/frameworks/frameworks.module';
 import { GrammarModule } from './modules/grammar/grammar.module';
 import { HealthModule } from './modules/health/health.module';
@@ -36,6 +37,7 @@ import { PrismaModule } from './prisma/prisma.module';
     LessonsModule,
     VocabularyModule,
     GrammarModule,
+    ExercisesModule,
   ],
 })
 export class AppModule {}

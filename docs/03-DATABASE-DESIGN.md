@@ -406,3 +406,30 @@ Rules:
 - A level reference must belong to the same learning language as the grammar point.
 - A duplicate title per language returns `RESOURCE_CONFLICT`.
 - `display_order` controls the catalogue order; lesson linking arrives with P4-06.
+
+## 17. Exercises (P3-09)
+
+Implemented by migration `20261223130000_exercises`, approved formats in DEC-026.
+
+| Column | Type | Rules |
+|---|---|---|
+| `id` | uuid PK | `gen_random_uuid()` |
+| `lesson_id` | uuid FK → `lessons` | RESTRICT, nullable (future standalone exercises) |
+| `type` | `exercise_type` enum | `MULTIPLE_CHOICE`, `FILL_IN_BLANK`, `TRUE_FALSE` only |
+| `prompt` | text | required |
+| `options` | jsonb | nullable; 2–10 `{ id, text }` for multiple choice, otherwise SQL NULL |
+| `correct_answer` | jsonb | required; staff-only data |
+| `explanation` | text | nullable |
+| `points` | integer | default 1; CHECK 1–100 |
+| `display_order` | integer | default 0; CHECK `>= 0` |
+| `is_published` | boolean | default false; driven by the publication workflow (P3-11) |
+| `created_at` / `updated_at` | timestamptz(6) | UTC |
+
+Index `(lesson_id, display_order)`.
+
+Rules:
+- Formats follow DEC-026: MCQ `{ optionId }`, true/false `{ value: boolean }`,
+  fill in the blank `{ answers: string[] }` (1–10 accepted answers, trimmed, case-insensitive at grading).
+- Authoring is allowed only while the parent course is `DRAFT`; published and archived courses freeze
+  exercises.
+- `correct_answer` is never returned by learner-facing endpoints before submission (P4-07).
