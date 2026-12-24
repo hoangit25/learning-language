@@ -532,6 +532,38 @@ Affected documents:
 docs/06-LEARNING-DOMAIN.md section 6, docs/03-DATABASE-DESIGN.md, docs/17-OPEN-DECISIONS.md
 (OD-LEARN-01), PLAN.md.
 
+## DEC-026: Exercise types and single-question model (MVP)
+
+Status: APPROVED
+
+Date: 2026-12-23
+
+Approved by: Project owner (chat approval, 2026-12-23).
+
+Decision:
+- MVP exercise types are the objectively gradable `MULTIPLE_CHOICE`, `FILL_IN_BLANK` and `TRUE_FALSE`.
+  Media and subjective types (matching, ordering, listening, speaking, writing) are deferred.
+- OD-DATA-04 model: one exercise is one question. There is no separate question table in the MVP; multi
+  question exercises can be composed later by grouping exercises, which avoids rewriting attempts.
+- Stored fields: `type`, `prompt`, nullable `options` jsonb, `correctAnswer` jsonb, `explanation`,
+  `points` (1–100), `display_order`, `is_published`, lesson reference.
+- Answer formats:
+  - `MULTIPLE_CHOICE`: `options` = 2–10 `{ id, text }` with unique ids; `correctAnswer` = `{ optionId }`
+    referencing an existing option.
+  - `TRUE_FALSE`: no options; `correctAnswer` = `{ value: boolean }`.
+  - `FILL_IN_BLANK`: no options; `correctAnswer` = `{ answers: string[] }` with 1–10 accepted answers
+    (trimmed; comparison is case-insensitive at grading time in P4-07).
+- `correctAnswer` is staff-only data. Admin authoring responses include it; learner-facing endpoints must
+  never return it before submission (P4-07).
+
+Consequences:
+- `exercise-content.ts` is the single validator for the three formats.
+- Grading, attempts and answer protection are implemented in P4-07/P4-08.
+
+Affected documents:
+docs/06-LEARNING-DOMAIN.md section 9, docs/03-DATABASE-DESIGN.md, docs/17-OPEN-DECISIONS.md
+(OD-LEARN-07, OD-DATA-04), PLAN.md.
+
 ## New Decision Template
 
 ### DEC-XXX: Title

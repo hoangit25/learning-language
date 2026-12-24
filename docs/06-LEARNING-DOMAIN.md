@@ -150,6 +150,13 @@ Do not implement all types in one task.
 
 Each type needs a defined answer format and grading strategy.
 
+Approved for MVP (DEC-026): only `MULTIPLE_CHOICE`, `FILL_IN_BLANK` and `TRUE_FALSE` are implemented.
+One exercise is one question (no separate question table); multi-question exercises can later group
+exercises without rewriting attempts. Answer formats: multiple choice `{ options: [{ id, text }],
+correctAnswer: { optionId } }`, true/false `{ correctAnswer: { value } }`, fill in the blank
+`{ correctAnswer: { answers: string[] } }`. Matching, ordering, short answer, listening, reading and
+writing are deferred.
+
 ## 10. Assessment
 
 An assessment attempt should preserve:

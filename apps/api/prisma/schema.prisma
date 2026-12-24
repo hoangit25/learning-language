@@ -325,6 +325,7 @@ model Lesson {
   updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   module CourseModule @relation(fields: [moduleId], references: [id], onDelete: Restrict)
+  exercises Exercise[]
 
   @@unique([moduleId, slug])
   @@index([moduleId, displayOrder])
@@ -395,5 +396,36 @@ model GrammarPoint {
   @@index([languageId, isActive, displayOrder])
   @@index([levelId])
   @@map("grammar_points")
+}
+
+/// MVP exercise types (DEC-026). Media and subjective types are deferred.
+enum ExerciseType {
+  MULTIPLE_CHOICE
+  FILL_IN_BLANK
+  TRUE_FALSE
+
+  @@map("exercise_type")
+}
+
+/// Single-question exercise (DEC-026). `correct_answer` is staff-only data and must never be
+/// returned to learners before submission (P4-07).
+model Exercise {
+  id            String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  lessonId      String?      @map("lesson_id") @db.Uuid
+  type          ExerciseType
+  prompt        String       @db.Text
+  options       Json?
+  correctAnswer Json         @map("correct_answer")
+  explanation   String?      @db.Text
+  points        Int          @default(1)
+  displayOrder  Int          @default(0) @map("display_order")
+  isPublished   Boolean      @default(false) @map("is_published")
+  createdAt     DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  lesson Lesson? @relation(fields: [lessonId], references: [id], onDelete: Restrict)
+
+  @@index([lessonId, displayOrder])
+  @@map("exercises")
 }
 

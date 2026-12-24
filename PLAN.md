@@ -9,7 +9,7 @@ Current phase: Phase 3 — Language and Content Management
 
 Overall status: IN PROGRESS
 
-Current task: P3-09
+Current task: P3-10
 
 Only one task may be actively implemented at a time.
 
@@ -57,7 +57,9 @@ Status summary (2026-12-16):
   bounds and replace-set translations behind guarded content endpoints.
 - Phase 3: P3-08 DONE. `grammar_points` with optional level (validated against the language), unique titles
   and ordered display behind guarded content endpoints.
-- `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm build` are green across all six JS workspaces (API: 292 Jest tests; e2e 43).
+- Phase 3: P3-09 DONE. Single-question exercises with the three approved auto-gradable types (DEC-026,
+  OD-LEARN-07/OD-DATA-04 closed), staff-only answers and DRAFT freeze.
+- `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm build` are green across all six JS workspaces (API: 312 Jest tests; e2e 48).
 - Environment validation has exactly one schema (`packages/shared-config` -> compiled `dist/`); `apps/api` is a thin adapter (P1-11).
 - CI (`.github/workflows/ci.yml`) targets `master`, requires no secret, and is **verified on GitHub
   Actions** (run 50014681701, 2026-12-17: quality gates, unit + e2e tests, Python tests, audit and
@@ -141,7 +143,7 @@ Acceptance:
 - [x] P3-06 Lesson management. (`lessons` + migration with CHECK constraints; approved JSON block format v1 (DEC-025) with deep validation; guarded content.create/content.update endpoints, frozen after DRAFT; unit + e2e verified)
 - [x] P3-07 Vocabulary management. (`vocabulary` + `vocabulary_translations` + migration with difficulty CHECK; per-language unique terms; replace-set translations in one transaction; guarded content.create/content.update; unit + e2e verified)
 - [x] P3-08 Grammar management. (`grammar_points` + migration with display_order CHECK; optional level validated against the grammar language, unique title per language; guarded content.create/content.update; unit + e2e verified)
-- [ ] P3-09 Exercise management.
+- [x] P3-09 Exercise management. (Single-question `exercises` + `exercise_type` enum + migration with point/order CHECKs; MCQ/FILL_IN_BLANK/TRUE_FALSE validated by one deep validator (DEC-026); guarded content.create/content.update with DRAFT freeze; unit + e2e verified)
 - [ ] P3-10 Content review workflow.
 - [ ] P3-11 Publishing and version history.
 - [ ] P3-12 CMS integration tests.
@@ -2596,6 +2598,70 @@ Decisions required:
 
 Next task:
 - P3-09 Exercise management (blocked until the exercise type and question model decisions are approved).
+
+### Session 37 — 2026-12-23
+
+Task:
+P3-09 Exercise management.
+
+Status:
+DONE.
+
+Implemented:
+- Owner approved the MVP exercise formats as DEC-026 (OD-LEARN-07 and OD-DATA-04 are APPROVED):
+  `MULTIPLE_CHOICE`, `FILL_IN_BLANK`, `TRUE_FALSE`; one exercise is one question; media/subjective types
+  are deferred.
+- Prisma `ExerciseType` enum + `Exercise` model and migration `20261223130000_exercises`: nullable lesson
+  FK (RESTRICT), type, prompt, options jsonb, staff-only `correct_answer` jsonb, explanation, points
+  (CHECK 1–100), display_order (CHECK `>= 0`), `is_published`, UTC timestamps, index
+  `(lesson_id, display_order)`. Hand-written migration + `migrate deploy`.
+- `exercise-content.ts`: single per-type validator with precise field paths
+  (`options[i].id`, `correctAnswer.optionId`, `correctAnswer.value`, `correctAnswer.answers[i]`).
+- Guarded authoring API:
+  - `POST /api/v1/admin/lessons/:lessonId/exercises` (`content.create`);
+  - `PATCH /api/v1/admin/exercises/:id` (`content.update`, merged content re-validated);
+  - unknown lesson/exercise → `RESOURCE_NOT_FOUND`, non-DRAFT course → `RESOURCE_CONFLICT`.
+- Tests: validator (all three formats, ranges, duplicate option ids, unknown option references, unsupported
+  type), repository (lesson/course lookup, staff projection), service (defaults, merged update
+  validation, DRAFT freeze), controller (normalisation, DTO rejection, error mapping) and a real-database
+  e2e suite with CONTENT_EDITOR/STUDENT accounts.
+
+Files created:
+- apps/api/src/modules/exercises/exercise.types.ts, exercise-content.ts, exercise-content.spec.ts,
+  exercises.repository.ts, exercises.service.ts, exercises.controller.ts, exercises.module.ts,
+  dto/exercise.dto.ts and the three spec files
+- apps/api/test/exercises.e2e-spec.ts
+- apps/api/prisma/migrations/20261223130000_exercises/migration.sql
+
+Files modified:
+- apps/api/prisma/schema.prisma, apps/api/src/app.module.ts,
+  docs/03-DATABASE-DESIGN.md, docs/04-API-SPECIFICATION.md, docs/06-LEARNING-DOMAIN.md,
+  docs/16-DECISION-LOG.md, docs/17-OPEN-DECISIONS.md, PLAN.md
+
+Files deleted:
+- none
+
+Tests (Windows 11, Node 22.23.4, pnpm 9.0.0, Docker PostgreSQL 16 on 5433):
+- Unit: `pnpm --filter @polyglot/api run test` -> **57 suites, 312 tests passed** (was 292).
+- E2E: `pnpm test:e2e` -> **10 suites / 48 tests passed** (5 exercises + 5 grammar + 5 vocabulary +
+  5 lessons + 5 modules + 5 courses + 3 categories + 5 frameworks + 4 languages + 6 auth).
+- Root gates: typecheck, lint, format:check:code, tests and build all green.
+
+Issues:
+- `correct_answer` is included in these staff-only responses; learner-facing reads must strip it (P4-07).
+- Attempt submission, auto-grading and answer protection belong to P4-07/P4-08.
+- No delete/deactivate endpoint for exercises (not in the approved inventory).
+- Drift note (Session 33) still applies: hand-written migrations + `migrate deploy`.
+- P3-10 (review workflow) must decide how a rejection is represented: the approved `course_status` enum has
+  no `REJECTED` value, while docs/07 shows rejection returning to DRAFT with review notes.
+- KI-02 and F-01 remain unchanged; F-01 must be fixed before P5-05.
+
+Decisions required:
+- How to represent content rejection (return to DRAFT with a review record vs. adding a REJECTED state)
+  before P3-10.
+
+Next task:
+- P3-10 Content review workflow.
 
 ## 14. Session Update Template
 
