@@ -2778,6 +2778,8 @@ Tests (Windows 11, Node 22.23.4, pnpm 9.0.0, Docker PostgreSQL 16 on 5433):
   4 languages + 6 auth).
 - Root gates: typecheck, lint, format:check:code, tests and build all green; `prisma migrate deploy`
   applied the new migration to the e2e database.
+- CI: pull request #11 -> 5/5 jobs success (run 51615954558); `master` after squash-merge
+  (`37ffda0`) -> 5/5 jobs success (run 51616729697).
 
 Issues:
 - Learners still read lessons through staff-only endpoints; the learner-facing reader that serves the
