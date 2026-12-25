@@ -9,7 +9,7 @@ Current phase: Phase 4 — Student Learning
 
 Overall status: IN PROGRESS
 
-Current task: P4-03
+Current task: P4-04
 
 Only one task may be actively implemented at a time.
 
@@ -74,8 +74,12 @@ Status summary (2026-12-16):
   objectives, prerequisites and a published-only curriculum outline (`curriculum.moduleCount`,
   `lessonCount`, `totalEstimatedMinutes`, `displayOrder` ordering); unpublished ids collapse into the
   same 404, and lesson bodies/answers stay behind the player (docs/12 section 11).
-- `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm build` are green across all six JS workspaces (API: 356
-  Jest tests; e2e 68 tests across 15 suites).
+- Phase 4: P4-03 DONE. `enrollments` (unique per user and course) with DEC-029 / OD-PROD-02 closed:
+  `POST /api/v1/courses/:courseId/enroll` is idempotent for PUBLISHED courses, reports
+  `access: full | payment_required`, refuses ARCHIVED with 409 and hides other statuses behind 404;
+  `GET /api/v1/me/enrollments` is scoped to the bearer (docs/12 section 12).
+- `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm build` are green across all six JS workspaces (API: 373
+  Jest tests; e2e 74 tests across 16 suites).
 - Environment validation has exactly one schema (`packages/shared-config` -> compiled `dist/`); `apps/api` is a thin adapter (P1-11).
 - CI (`.github/workflows/ci.yml`) targets `master`, requires no secret, and is **verified on GitHub
   Actions** (run 50014681701, 2026-12-17: quality gates, unit + e2e tests, Python tests, audit and
@@ -168,7 +172,7 @@ Acceptance:
 
 - [x] P4-01 Public course catalogue. (`GET /api/v1/courses` public read of PUBLISHED courses only with language/level/category/isFree/q filters, `publishedAt` descending then `title`, DEC-014 pagination and a card projection without `authorId`, long description or workflow fields; unit + e2e verified)
 - [x] P4-02 Course detail. (Public `GET /api/v1/courses/:id` returns one PUBLISHED course with description, objectives, prerequisites, `version` and a published-only `curriculum` outline (moduleCount/lessonCount/totalEstimatedMinutes, `displayOrder` ordering); DRAFT/ARCHIVED/unknown ids collapse into one 404; projection omits `authorId`, `status`, audit timestamps, `contentBlocks` and answers; unit + e2e verified)
-- [ ] P4-03 Enrollment and access rules.
+- [x] P4-03 Enrollment and access rules. (DEC-029 / OD-PROD-02 closed: `enrollments` with `unique (user_id, course_id)`, `POST /api/v1/courses/:courseId/enroll` idempotent for PUBLISHED courses reporting `access: full | payment_required`, ARCHIVED refused with 409, unpublished/unknown collapse into 404, `GET /api/v1/me/enrollments` scoped to the bearer; unit + e2e verified)
 - [ ] P4-04 Lesson player.
 - [ ] P4-05 Vocabulary learning.
 - [ ] P4-06 Grammar learning.
@@ -2973,6 +2977,64 @@ Decisions required:
 
 Next task:
 - P4-03 Enrollment and access rules.
+
+### Session 43 — 2026-12-25
+
+Task:
+- P4-03 Enrollment and access rules (`feature/p4-03-enrollment-access`; PR to `master`).
+- Status: DONE. OD-PROD-02 resolved by DEC-029 with owner approval.
+
+Implemented:
+- `enrollments` table (enum `enrollment_status`, `unique (user_id, course_id)`, FKs RESTRICT,
+  `completed_at` CHECK, indexes on `(user_id, status)` and `course_id`).
+- `POST /api/v1/courses/:courseId/enroll` behind `AccessTokenGuard` + `PermissionsGuard`
+  (`course.read.published`): PUBLISHED courses only, idempotent (`created: false` on repeat),
+  ARCHIVED returns `409 RESOURCE_CONFLICT`, unpublished/unknown collapse into `404`.
+- Access policy (DEC-029): free courses grant `full`, paid courses report `payment_required` until
+  Phase 6 verifies a subscription; the value is derived server-side, never from the client.
+- `GET /api/v1/me/enrollments` lists only the bearer's enrollments, newest first, with DEC-014
+  pagination and the same access value.
+
+Files created:
+- apps/api/src/modules/enrollments/enrollment.types.ts, access-policy.ts, enrollments.repository.ts,
+  enrollments.service.ts, enrollments.controller.ts, enrollments.module.ts
+- apps/api/src/modules/enrollments/access-policy.spec.ts, enrollments.repository.spec.ts,
+  enrollments.service.spec.ts, enrollments.controller.spec.ts
+- apps/api/prisma/migrations/20261225090000_enrollments/migration.sql
+- apps/api/test/enrollments.e2e-spec.ts
+
+Files changed:
+- apps/api/prisma/schema.prisma (Enrollment model, enum, relations)
+- apps/api/src/app.module.ts
+- apps/api/package.json (Jest `testTimeout: 20000`)
+- docs/03-DATABASE-DESIGN.md, docs/04-API-SPECIFICATION.md, docs/06-LEARNING-DOMAIN.md,
+  docs/12-TESTING-STRATEGY.md, docs/16-DECISION-LOG.md, docs/17-OPEN-DECISIONS.md, PLAN.md
+
+Files deleted:
+- none
+
+Tests (Windows 11, Node 22.23.4, pnpm 9.0.0, Docker PostgreSQL 16 on 5433):
+- Migration: `prisma migrate deploy` applied `20261225090000_enrollments`; `\d enrollments` shows the
+  unique index, both indexes, the CHECK and the two RESTRICT foreign keys.
+- Unit: `pnpm --filter @polyglot/api run test` -> **68 suites / 373 tests passed** (was 64 / 356).
+- E2E: `pnpm test:e2e` -> **16 suites / 74 tests passed** (6 enrollment + previously 68).
+- Root gates: typecheck, lint, format:check:code, tests and build all green (web 3, admin 4).
+
+Issues:
+- KI-22 (Jest worker exit warning) is unchanged and still needs a `--detectOpenHandles` triage.
+- The first full `pnpm test` run after adding four enrollment suites timed out two supertest specs at
+  the 5s Jest default (machine load with Docker running); the rerun was green. `apps/api` now sets
+  `testTimeout: 20000` so HTTP specs tolerate load, and the following runs passed.
+- Paid courses are enrollable but gated; the paywall itself is enforced by P4-04/Phase 6, so an
+  enrollment alone does not expose a paid lesson body yet.
+- `COMPLETED`/`CANCELLED` statuses and `last_accessed_at` are stored but unused until P4-04/P4-09.
+- KI-02 and F-01 remain unchanged; F-01 must be fixed before P5-05.
+
+Decisions required:
+- none (OD-PROD-02 closed by DEC-029).
+
+Next task:
+- P4-04 Lesson player.
 
 ## 14. Session Update Template
 

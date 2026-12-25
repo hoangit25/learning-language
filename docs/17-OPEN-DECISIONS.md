@@ -48,7 +48,7 @@ The source documents remain authoritative for the exact wording and scope of eac
 | ID | Decision required | Status | Blocks | Source |
 |---|---|---|---|---|
 | OD-PROD-01 | Exact MVP release boundary | OPEN | P0-01, P0-10 | PRD.md section 8 |
-| OD-PROD-02 | Course access rules for free and paid users | OPEN | P4-03 | PRD.md section 11 |
+| OD-PROD-02 | Course access rules for free and paid users | APPROVED | ~~P4-03~~ | PRD.md section 11; resolved by DEC-029 (enroll any PUBLISHED course, `full` for free, `payment_required` for paid until Phase 6 entitlements, 2026-12-25) |
 | OD-PROD-03 | Approved registration fields | APPROVED | ~~P2-03~~ | docs/01-SRS.md FR-001; resolved by DEC-019 (email, password, displayName, 2026-12-16) |
 | OD-PROD-04 | Additional content lifecycle states (e.g. ARCHIVED) and their semantics | APPROVED | ~~P3-10~~ | docs/07-CONTENT-CMS-WORKFLOW.md section 3; resolved by DEC-024 (ARCHIVED hidden, no new enrollments, existing learners continue, 2026-12-17) |
 | OD-PROD-05 | Initial UI language scope (Vietnamese first) and additional UI languages | OPEN | P1-04 | PRD.md section 10 |

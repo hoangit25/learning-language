@@ -624,6 +624,39 @@ Affected documents:
 docs/03-DATABASE-DESIGN.md, docs/04-API-SPECIFICATION.md, docs/06-LEARNING-DOMAIN.md,
 docs/07-CONTENT-CMS-WORKFLOW.md, docs/17-OPEN-DECISIONS.md (OD-LEARN-08), PLAN.md.
 
+## DEC-029: Enrollment semantics and course access for free and paid learners
+
+Status: APPROVED
+
+Date: 2026-12-25
+
+Approved by: Project owner (chat approval, 2026-12-25, resolving OD-PROD-02).
+
+Decision:
+- Enrollment is allowed for every **PUBLISHED** course, free or paid, by any authenticated caller
+  holding `course.read.published`; `DRAFT`/`IN_REVIEW`/`APPROVED` and unknown ids return
+  `404 RESOURCE_NOT_FOUND`, and `ARCHIVED` returns `409 RESOURCE_CONFLICT` (DEC-024).
+- One enrollment per learner and course (`unique (user_id, course_id)`); a repeat request is
+  idempotent and reports `created: false` with the stored row.
+- The enrollment response carries the access it currently grants: `full` for free courses and
+  `payment_required` for paid courses. Paid courses are therefore enrollable before Phase 6, but
+  lesson content stays behind the paywall until a verified subscription/entitlement grants access.
+- `GET /api/v1/me/enrollments` returns only the bearer's enrollments, newest first, with the same
+  access value; ownership is structural (the user id comes from the access token).
+- Enrollment status starts `ACTIVE`; `COMPLETED`/`CANCELLED` are reserved for progress tracking
+  (P4-09) and a future unenroll flow.
+
+Consequences:
+- P4-04 must resolve access server-side (free course, active enrollment, or Phase 6 entitlement)
+  before returning lesson bodies or exercise answers.
+- Phase 6 replaces the `payment_required` branch with a subscription/entitlement check; nothing in
+  the client may upgrade access.
+- Archiving a course keeps existing enrollments usable (DEC-024) while new enrollments are refused.
+
+Affected documents:
+docs/03-DATABASE-DESIGN.md, docs/04-API-SPECIFICATION.md, docs/06-LEARNING-DOMAIN.md,
+docs/16-DECISION-LOG.md, docs/17-OPEN-DECISIONS.md (OD-PROD-02), PLAN.md.
+
 ## New Decision Template
 
 ### DEC-XXX: Title

@@ -195,6 +195,8 @@ is tracked as KI-07 because the API does not import that package yet.
 - `GET /api/v1/admin/lessons/:id/versions` - paginated immutable lesson snapshots (P3-11).
 - `GET /api/v1/courses` - published course catalogue with filters and pagination (P4-01).
 - `GET /api/v1/courses/:id` - read one published course with its curriculum outline (P4-02).
+- `POST /api/v1/courses/:courseId/enroll` - enroll the caller in a published course, idempotently (P4-03).
+- `GET /api/v1/me/enrollments` - list the caller's enrollments with the access they grant (P4-03).
 
 #### POST /api/v1/auth/register
 
@@ -492,6 +494,51 @@ outline:
 Only published modules and published lessons appear in the outline, ordered by `displayOrder` then `title`. `authorId`,
 `status` and audit timestamps never leave the server; lesson bodies (`contentBlocks`) and exercise answers belong to the
 enrollment-gated player (P4-04).
+
+#### POST /api/v1/courses/:courseId/enroll
+
+Requires `Authorization: Bearer <access token>` and `course.read.published` (every role holds it). Enrolls the bearer in
+a PUBLISHED course (DEC-029, OD-PROD-02).
+
+Responses: `201` with the created enrollment, or `201` with `created: false` when the learner was already enrolled
+(idempotent). The body reports the access the enrollment currently grants:
+
+```json
+{
+  "enrollment": {
+    "id": "...",
+    "status": "ACTIVE",
+    "enrolledAt": "2026-12-25T09:00:00.000Z",
+    "lastAccessedAt": null,
+    "completedAt": null,
+    "course": {
+      "id": "...",
+      "title": "English essentials",
+      "slug": "english-essentials",
+      "thumbnailUrl": null,
+      "isFree": false,
+      "priceVnd": 399000,
+      "estimatedHours": 12,
+      "language": { "id": "...", "code": "en", "name": "English" },
+      "level": null
+    }
+  },
+  "access": "payment_required",
+  "created": true
+}
+```
+
+`access` is `full` for free courses and `payment_required` for paid courses until Phase 6 verifies a subscription; the
+client cannot upgrade it.
+
+Errors: `400 VALIDATION_ERROR` for a malformed id, `401 AUTHENTICATION_REQUIRED`, `404 RESOURCE_NOT_FOUND` for
+unpublished or unknown courses, `409 RESOURCE_CONFLICT` for an ARCHIVED course (DEC-024).
+
+#### GET /api/v1/me/enrollments
+
+Requires `Authorization: Bearer <access token>` and `course.read.published`. Returns the bearer's enrollments, newest
+first, paginated by DEC-014; each item is the enrollment record plus the same `access` value. The identity always comes
+from the access token, so one learner can never read another learner's list.
 
 #### POST /api/v1/admin/courses
 

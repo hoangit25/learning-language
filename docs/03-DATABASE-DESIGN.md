@@ -502,3 +502,32 @@ Rules:
   no-op, so history cannot duplicate.
 - Snapshots are the authoritative content for learner attempts, keeping published content stable while
   authors edit newer versions.
+
+## 20. Enrollments (P4-03)
+
+Approved by DEC-029.
+
+`enrollments`
+
+| Column | Type | Notes |
+|---|---|---|
+| id | uuid | PK, `gen_random_uuid()` |
+| user_id | uuid | FK `users(id)` RESTRICT |
+| course_id | uuid | FK `courses(id)` RESTRICT |
+| status | `enrollment_status` | `ACTIVE` default; `COMPLETED`/`CANCELLED` reserved |
+| enrolled_at | timestamptz(6) | UTC, defaults to now |
+| last_accessed_at | timestamptz(6) | nullable, reserved for the player (P4-04) |
+| completed_at | timestamptz(6) | nullable, CHECK `completed_at IS NULL OR completed_at >= enrolled_at` |
+| created_at / updated_at | timestamptz(6) | UTC |
+
+Constraints and indexes:
+- `unique (user_id, course_id)` - one enrollment per learner and course.
+- `index (user_id, status)` for the learner list, `index (course_id)` for course analytics.
+- Foreign keys RESTRICT so enrollments block hard deletion of users and courses.
+
+Rules:
+- Only `PUBLISHED` courses accept new enrollments; `ARCHIVED` refuses them (DEC-024) while existing
+  enrollments stay usable.
+- Access is derived, not stored: `full` for free courses and `payment_required` for paid courses until
+  Phase 6 grants an entitlement (DEC-029).
+
