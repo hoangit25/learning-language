@@ -45,7 +45,14 @@ describe('CoursesService', () => {
   const create = jest.fn();
   const findById = jest.fn();
   const update = jest.fn();
+  const findPublishedPage = jest.fn();
   let service: CoursesService;
+
+  const catalogueCard = {
+    id: '77777777-7777-4777-8777-777777777777',
+    title: 'Published course',
+    slug: 'published-course',
+  };
 
   beforeEach(() => {
     isLanguageActive.mockReset().mockResolvedValue(true);
@@ -54,6 +61,7 @@ describe('CoursesService', () => {
     create.mockReset().mockResolvedValue({ ...draftCourse, ...createInput });
     findById.mockReset().mockResolvedValue(draftCourse);
     update.mockReset().mockResolvedValue({ ...draftCourse, title: 'New title' });
+    findPublishedPage.mockReset().mockResolvedValue({ items: [catalogueCard], total: 1 });
 
     service = new CoursesService({
       isLanguageActive,
@@ -62,7 +70,52 @@ describe('CoursesService', () => {
       create,
       findById,
       update,
+      findPublishedPage,
     } as unknown as CoursesRepository);
+  });
+
+  it('lists published courses with trimmed search and resolved pagination', async () => {
+    findPublishedPage.mockResolvedValue({ items: [catalogueCard], total: 12 });
+
+    const result = await service.listPublished({
+      page: 3,
+      pageSize: 5,
+      languageId,
+      isFree: true,
+      q: '  english  ',
+    });
+
+    expect(findPublishedPage).toHaveBeenCalledWith(
+      {
+        languageId,
+        levelId: undefined,
+        categoryId: undefined,
+        isFree: true,
+        search: 'english',
+      },
+      10,
+      5
+    );
+    expect(result).toEqual({
+      items: [catalogueCard],
+      pagination: { page: 3, pageSize: 5, total: 12, totalPages: 3 },
+    });
+  });
+
+  it('treats a blank search as no filter', async () => {
+    await service.listPublished({ page: 1, pageSize: 20, q: '   ' });
+
+    expect(findPublishedPage).toHaveBeenCalledWith(
+      {
+        languageId: undefined,
+        levelId: undefined,
+        categoryId: undefined,
+        isFree: undefined,
+        search: undefined,
+      },
+      0,
+      20
+    );
   });
 
   it('creates a course with defaults for optional fields', async () => {

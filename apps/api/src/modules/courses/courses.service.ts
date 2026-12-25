@@ -2,14 +2,40 @@ import { Injectable } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 
 import { AppException, ERROR_CODES, type FieldError } from '../../common/http/error-codes';
+import {
+  type PaginatedResult,
+  paginated,
+  resolvePageRequest,
+} from '../../common/pagination/pagination';
 
-import type { CourseRecord } from './course.types';
+import type { CourseRecord, PublicCourseCard } from './course.types';
 import { CoursesRepository } from './courses.repository';
+import type { CourseCatalogueQueryDto } from './dto/course-catalogue-query.dto';
 import type { CreateCourseDto, UpdateCourseDto } from './dto/course.dto';
 
 @Injectable()
 export class CoursesService {
   constructor(private readonly courses: CoursesRepository) {}
+
+  /** Public catalogue read (P4-01): published courses only, newest publication first. */
+  async listPublished(query: CourseCatalogueQueryDto): Promise<PaginatedResult<PublicCourseCard>> {
+    const { page, pageSize } = resolvePageRequest(query);
+    const search = query.q?.trim();
+
+    const { items, total } = await this.courses.findPublishedPage(
+      {
+        languageId: query.languageId,
+        levelId: query.levelId,
+        categoryId: query.categoryId,
+        isFree: query.isFree,
+        search: search ? search : undefined,
+      },
+      (page - 1) * pageSize,
+      pageSize
+    );
+
+    return paginated(items, query, total);
+  }
 
   async create(input: CreateCourseDto, authorId: string): Promise<CourseRecord> {
     await this.validateReferences(

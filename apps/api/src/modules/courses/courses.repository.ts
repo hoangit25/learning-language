@@ -4,7 +4,26 @@ import { Prisma } from '@prisma/client';
 import { AppException, ERROR_CODES } from '../../common/http/error-codes';
 import { PrismaService } from '../../prisma/prisma.service';
 
-import { COURSE_SELECT, type CourseRecord } from './course.types';
+import {
+  COURSE_SELECT,
+  PUBLIC_COURSE_CARD_SELECT,
+  type CourseRecord,
+  type PublicCourseCard,
+} from './course.types';
+
+/** Catalogue filters accepted by the public course list (P4-01); every field is optional. */
+export interface PublishedCourseFilters {
+  languageId?: string;
+  levelId?: string;
+  categoryId?: string;
+  isFree?: boolean;
+  search?: string;
+}
+
+export interface PublishedCoursePage {
+  items: PublicCourseCard[];
+  total: number;
+}
 
 export interface CreateCourseData {
   languageId: string;
@@ -73,6 +92,51 @@ export class CoursesRepository {
 
       throw error;
     }
+  }
+
+  /**
+   * Public catalogue read (P4-01). Only PUBLISHED courses are visible: DRAFT, IN_REVIEW, APPROVED and
+   * ARCHIVED rows never reach learners (DEC-024). Newest publication first, then title for determinism.
+   */
+  async findPublishedPage(
+    filters: PublishedCourseFilters,
+    skip: number,
+    take: number
+  ): Promise<PublishedCoursePage> {
+    const where: Prisma.CourseWhereInput = { status: 'PUBLISHED' };
+
+    if (filters.languageId) {
+      where.languageId = filters.languageId;
+    }
+
+    if (filters.levelId) {
+      where.levelId = filters.levelId;
+    }
+
+    if (filters.categoryId) {
+      where.categoryId = filters.categoryId;
+    }
+
+    if (filters.isFree !== undefined) {
+      where.isFree = filters.isFree;
+    }
+
+    if (filters.search) {
+      where.title = { contains: filters.search, mode: 'insensitive' };
+    }
+
+    const [items, total] = await this.prisma.$transaction([
+      this.prisma.course.findMany({
+        where,
+        select: PUBLIC_COURSE_CARD_SELECT,
+        orderBy: [{ publishedAt: { sort: 'desc', nulls: 'last' } }, { title: 'asc' }],
+        skip,
+        take,
+      }),
+      this.prisma.course.count({ where }),
+    ]);
+
+    return { items, total };
   }
 
   async findById(id: string): Promise<CourseRecord | null> {
