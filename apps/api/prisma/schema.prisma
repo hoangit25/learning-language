@@ -31,9 +31,10 @@ model User {
   roles               UserRole[]
   refreshTokens       RefreshToken[]
   passwordResetTokens PasswordResetToken[]
-  authoredCourses     Course[]         @relation("CourseAuthor")
+  authoredCourses     Course[]             @relation("CourseAuthor")
   reviews             ContentReview[]
   publications        PublicationHistory[]
+  enrollments         Enrollment[]
 
   @@index([isActive])
   @@index([deletedAt])
@@ -148,10 +149,10 @@ model Language {
   createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  frameworks LearningFramework[]
-  categories CourseCategory[]
-  courses    Course[]
-  vocabulary Vocabulary[]
+  frameworks    LearningFramework[]
+  categories    CourseCategory[]
+  courses       Course[]
+  vocabulary    Vocabulary[]
   grammarPoints GrammarPoint[]
 
   @@index([isActive, displayOrder])
@@ -280,13 +281,14 @@ model Course {
   createdAt          DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt          DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  language Language          @relation(fields: [languageId], references: [id], onDelete: Restrict)
-  category CourseCategory?   @relation(fields: [categoryId], references: [id], onDelete: Restrict)
-  level    ProficiencyLevel? @relation(fields: [levelId], references: [id], onDelete: Restrict)
-  author   User?             @relation("CourseAuthor", fields: [authorId], references: [id], onDelete: Restrict)
-  modules  CourseModule[]
-  reviews  ContentReview[]
+  language     Language             @relation(fields: [languageId], references: [id], onDelete: Restrict)
+  category     CourseCategory?      @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  level        ProficiencyLevel?    @relation(fields: [levelId], references: [id], onDelete: Restrict)
+  author       User?                @relation("CourseAuthor", fields: [authorId], references: [id], onDelete: Restrict)
+  modules      CourseModule[]
+  reviews      ContentReview[]
   publications PublicationHistory[]
+  enrollments  Enrollment[]
 
   @@unique([languageId, slug])
   @@index([languageId, status])
@@ -308,7 +310,7 @@ model CourseModule {
   createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  course Course @relation(fields: [courseId], references: [id], onDelete: Restrict)
+  course  Course   @relation(fields: [courseId], references: [id], onDelete: Restrict)
   lessons Lesson[]
 
   @@index([courseId, displayOrder])
@@ -332,7 +334,7 @@ model Lesson {
   createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  module CourseModule @relation(fields: [moduleId], references: [id], onDelete: Restrict)
+  module    CourseModule    @relation(fields: [moduleId], references: [id], onDelete: Restrict)
   exercises Exercise[]
   versions  LessonVersion[]
 
@@ -496,3 +498,34 @@ model PublicationHistory {
   @@map("publication_history")
 }
 
+/// Enrollment states (P4-03). Only ACTIVE/COMPLETED are produced today; CANCELLED is reserved for a
+/// future unenroll flow. Completion is written by progress tracking (P4-09).
+enum EnrollmentStatus {
+  ACTIVE
+  COMPLETED
+  CANCELLED
+
+  @@map("enrollment_status")
+}
+
+/// Learner enrollment in a PUBLISHED course (P4-03, DEC-029). One row per user and course;
+/// paid courses enroll with `payment_required` access until Phase 6 grants an entitlement.
+model Enrollment {
+  id             String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId         String           @map("user_id") @db.Uuid
+  courseId       String           @map("course_id") @db.Uuid
+  status         EnrollmentStatus @default(ACTIVE)
+  enrolledAt     DateTime         @default(now()) @map("enrolled_at") @db.Timestamptz(6)
+  lastAccessedAt DateTime?        @map("last_accessed_at") @db.Timestamptz(6)
+  completedAt    DateTime?        @map("completed_at") @db.Timestamptz(6)
+  createdAt      DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Restrict)
+  course Course @relation(fields: [courseId], references: [id], onDelete: Restrict)
+
+  @@unique([userId, courseId])
+  @@index([userId, status])
+  @@index([courseId])
+  @@map("enrollments")
+}

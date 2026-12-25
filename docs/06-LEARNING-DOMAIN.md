@@ -169,7 +169,19 @@ An assessment attempt should preserve:
 
 Do not expose correct answers before submission.
 
-## 11. Progress
+## 11. Enrollment
+
+Approved by DEC-029 (resolves OD-PROD-02).
+
+- A learner can enroll in any `PUBLISHED` course; `ARCHIVED` refuses new enrollments, and
+  unpublished statuses are indistinguishable from unknown ids.
+- One enrollment per learner and course; repeating the call is idempotent.
+- The enrollment reports the access it grants: `full` for free courses, `payment_required` for paid
+  courses until Phase 6 verifies a subscription. The learner client can never upgrade that value.
+- Archiving keeps existing enrollments usable (DEC-024) and does not delete enrollment history.
+- Recommendation/progress fields stay empty until progress tracking (P4-09) defines them.
+
+## 12. Progress
 
 Progress must have explicit calculation rules.
 

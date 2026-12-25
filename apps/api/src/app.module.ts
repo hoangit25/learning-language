@@ -8,6 +8,7 @@ import { CategoriesModule } from './modules/categories/categories.module';
 import { CourseModulesModule } from './modules/course-modules/course-modules.module';
 import { CourseReviewsModule } from './modules/course-reviews/course-reviews.module';
 import { CoursesModule } from './modules/courses/courses.module';
+import { EnrollmentsModule } from './modules/enrollments/enrollments.module';
 import { ExercisesModule } from './modules/exercises/exercises.module';
 import { FrameworksModule } from './modules/frameworks/frameworks.module';
 import { GrammarModule } from './modules/grammar/grammar.module';
@@ -36,6 +37,7 @@ import { PrismaModule } from './prisma/prisma.module';
     CategoriesModule,
     CoursesModule,
     CourseModulesModule,
+    EnrollmentsModule,
     CourseReviewsModule,
     PublicationsModule,
     LessonsModule,

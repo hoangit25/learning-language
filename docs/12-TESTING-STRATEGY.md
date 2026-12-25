@@ -191,3 +191,21 @@ DRAFT and an ARCHIVED course:
    `400 VALIDATION_ERROR`.
 
 Delete order in `afterAll`: exercises -> lessons -> modules -> courses -> language.
+
+## 12. Enrollment Suite (P4-03)
+
+`apps/api/test/enrollments.e2e-spec.ts` creates a language (`xx-p403`) with two PUBLISHED courses (one free, one paid),
+one DRAFT and one ARCHIVED course, then registers two learners through the real auth endpoints and drives enrollment
+over HTTP:
+
+1. Both endpoints answer `401 AUTHENTICATION_REQUIRED` without a bearer token.
+2. Enrolling in the free course returns `access: "full"` with `created: true`; repeating the call is idempotent
+   (`created: false`, same id) and leaves exactly one stored row.
+3. Enrolling in the paid course succeeds with `access: "payment_required"` (DEC-029).
+4. `GET /api/v1/me/enrollments` lists only the caller rows newest first with pagination metadata, and the second learner
+   sees an empty page.
+5. DRAFT and unknown ids return `404 RESOURCE_NOT_FOUND`; ARCHIVED returns `409 RESOURCE_CONFLICT`; nothing extra is
+   stored.
+6. A malformed course id and unknown query parameters return `400 VALIDATION_ERROR`.
+
+The suite deletes enrollments, courses, the language and both accounts in `afterAll`.

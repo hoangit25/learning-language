@@ -64,6 +64,7 @@
     "setupFiles": [
       "reflect-metadata"
     ],
+    "testTimeout": 20000,
     "transform": {
       "^.+\\.(t|j)s$": [
         "ts-jest",
