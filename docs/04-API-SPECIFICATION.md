@@ -1,4 +1,3 @@
-
 # API Specification — Polyglot Academy
 
 ## 1. General Rules
@@ -70,18 +69,20 @@ Error:
 ```
 
 Rules:
+
 - `error.code` must come from the approved list in docs/15-ERROR-HANDLING-LOGGING.md.
 - `error.message` is a user-safe message; it must not contain stack traces, SQL, provider payloads or secrets.
 - `details` is `null` or a list of field-level problems.
 - `data` is `null` on error and `error` is `null` on success.
 - `meta.requestId` echoes the request correlation identifier used in logs.
 
-The API keeps its own envelope and pagination types in `apps/api/src/common/`; aligning
-`packages/shared-types` to them is tracked as KI-07 because the API does not import that package yet.
+The API keeps its own envelope and pagination types in `apps/api/src/common/`; aligning `packages/shared-types` to them
+is tracked as KI-07 because the API does not import that package yet.
 
 ## 3. API Domains
 
 ### Authentication
+
 - POST /auth/register
 - POST /auth/login
 - POST /auth/refresh
@@ -92,57 +93,68 @@ The API keeps its own envelope and pagination types in `apps/api/src/common/`; a
 - GET /auth/me
 
 ### Users
+
 - GET /users/me
 - PATCH /users/me
 - GET /admin/users
 - GET /admin/users/:id
 
 ### Languages
+
 - GET /languages
 - GET /languages/:id
 
 ### Learning Frameworks
+
 - GET /languages/:languageId/frameworks
 - GET /frameworks/:id/levels
 
 ### Courses
+
 - GET /courses
 - GET /courses/:id
 - POST /admin/courses
 - PATCH /admin/courses/:id
 
 ### Lessons
+
 - GET /courses/:courseId/modules
 - GET /lessons/:id
 - POST /admin/lessons
 - PATCH /admin/lessons/:id
 
 ### Enrollment
+
 - POST /courses/:courseId/enroll
 - GET /me/enrollments
 
 ### Learning Progress
+
 - GET /me/progress
 - POST /lessons/:lessonId/complete
 
 ### Exercises
+
 - GET /lessons/:lessonId/exercises
 - POST /exercises/:id/attempts
 - GET /attempts/:id
 
 ### AI
+
 - POST /ai/explanations
 - POST /ai/practice
 - POST /ai/writing-feedback
 - GET /ai/usage
 
 ### Billing
+
 - GET /plans
 - POST /orders
 - GET /me/subscription
 - GET /me/payments
 
 ### Payment
+
 - POST /payments/vnpay/create
 - GET /payments/vnpay/return
 - GET or POST /payments/vnpay/ipn according to VNPay integration requirements.
@@ -181,6 +193,7 @@ The API keeps its own envelope and pagination types in `apps/api/src/common/`; a
 - `POST /api/v1/admin/courses/:id/publish` - publish an APPROVED course and snapshot lesson versions (P3-11).
 - `GET /api/v1/admin/courses/:id/publications` - paginated publication history of a course (P3-11).
 - `GET /api/v1/admin/lessons/:id/versions` - paginated immutable lesson snapshots (P3-11).
+- `GET /api/v1/courses` - published course catalogue with filters and pagination (P4-01).
 
 #### POST /api/v1/auth/register
 
@@ -193,14 +206,16 @@ Request:
 ```
 
 Rules (DEC-019, DEC-020):
+
 - `email` is trimmed, lowercased and unique; uniqueness includes soft-deleted accounts.
 - `password` is 12-128 Unicode code points and must not be in the common-password deny list.
 - `displayName` is trimmed and 1-100 characters.
 - Unknown properties are rejected.
 
 Responses:
-- `201` with `data.user` = `{ id, email, displayName, isActive, lastLoginAt, createdAt, updatedAt }`;
-  no credential field is ever returned.
+
+- `201` with `data.user` = `{ id, email, displayName, isActive, lastLoginAt, createdAt, updatedAt }`; no credential
+  field is ever returned.
 - `400 VALIDATION_ERROR` with `details[]` field entries.
 - `409 RESOURCE_CONFLICT` with a generic message; the API never confirms whether an email exists.
 
@@ -215,109 +230,113 @@ Request:
 ```
 
 Behaviour:
+
 - Every failure (unknown email, wrong password, inactive or soft-deleted account) returns the same
-  `401 INVALID_CREDENTIALS` with one generic message. An unknown email is still verified against a
-  dummy Argon2id hash, so response time does not reveal account existence.
-- Success returns `200` with `data.user`, `data.accessToken` (JWT with `iss`/`aud` from
-  `CONSTANTS`, 15-minute lifetime) and `data.expiresIn` in seconds.
-- The refresh token is delivered only as an httpOnly, SameSite=Lax cookie scoped to `/api/v1/auth`
-  (Secure in production) with a 7-day lifetime; only its SHA-256 hash is stored.
+  `401 INVALID_CREDENTIALS` with one generic message. An unknown email is still verified against a dummy Argon2id hash,
+  so response time does not reveal account existence.
+- Success returns `200` with `data.user`, `data.accessToken` (JWT with `iss`/`aud` from `CONSTANTS`, 15-minute lifetime)
+  and `data.expiresIn` in seconds.
+- The refresh token is delivered only as an httpOnly, SameSite=Lax cookie scoped to `/api/v1/auth` (Secure in
+  production) with a 7-day lifetime; only its SHA-256 hash is stored.
 - `last_login_at` is updated and the session row records `user_agent` and `ip_address`.
 - No credential field is ever returned in the response body.
-- A new login starts a new session family; when a user already has five active families the oldest one
-  is revoked (`revoked_reason = 'SESSION_LIMIT'`).
+- A new login starts a new session family; when a user already has five active families the oldest one is revoked
+  (`revoked_reason = 'SESSION_LIMIT'`).
 
 #### POST /api/v1/auth/refresh
 
 Public endpoint; the refresh cookie identifies the session. POST-only.
 
 Behaviour:
-- Verifies the stored SHA-256 hash, the expiry, the account state and that the session is not revoked.
-  Every failure is `401 SESSION_EXPIRED` and clears the cookie.
-- Rotation: the presented token is revoked (`revoked_reason = 'ROTATED'`) and its successor is created
-  in the same `family_id` with `parent_token_id` pointing at the consumed token. The two writes run in
-  one transaction, so two concurrent requests cannot both succeed.
+
+- Verifies the stored SHA-256 hash, the expiry, the account state and that the session is not revoked. Every failure is
+  `401 SESSION_EXPIRED` and clears the cookie.
+- Rotation: the presented token is revoked (`revoked_reason = 'ROTATED'`) and its successor is created in the same
+  `family_id` with `parent_token_id` pointing at the consumed token. The two writes run in one transaction, so two
+  concurrent requests cannot both succeed.
 - Reuse detection: presenting an already revoked token revokes every still-active token of its family
-  (`revoked_reason = 'REUSE_DETECTED'`) before returning `401 SESSION_EXPIRED`. An expired token is
-  refused without family revocation.
-- Returns `200 { accessToken, expiresIn }` and replaces the refresh cookie with the new token; the
-  refresh token never appears in the response body.
+  (`revoked_reason = 'REUSE_DETECTED'`) before returning `401 SESSION_EXPIRED`. An expired token is refused without
+  family revocation.
+- Returns `200 { accessToken, expiresIn }` and replaces the refresh cookie with the new token; the refresh token never
+  appears in the response body.
 - The successor gets a fresh `JWT_REFRESH_TOKEN_TTL` (7 days) lifetime.
 
 #### POST /api/v1/auth/logout
 
 Public endpoint; the refresh cookie identifies the session.
+
 - Revokes the matching `refresh_tokens` row (`revoked_reason = 'LOGOUT'`) and clears the cookie.
-- Idempotent: a missing cookie, an unknown token or an already revoked token returns
-  `200 { "revoked": false }` without an error.
+- Idempotent: a missing cookie, an unknown token or an already revoked token returns `200 { "revoked": false }` without
+  an error.
 - Always returns `200` with `data.revoked`.
 
 #### POST /api/v1/auth/logout-all
 
-Requires `Authorization: Bearer <access token>`; a missing or invalid token is
-`401 AUTHENTICATION_REQUIRED`, an expired one is `401 SESSION_EXPIRED`.
-- Revokes every active session of the caller (`revoked_reason = 'LOGOUT_ALL'`), clears the refresh
-  cookie and returns `200 { "revoked": <count> }`.
-- Already issued access tokens stay valid until they expire (15 minutes); only refresh sessions are
-  revoked, which is the approved stateless-JWT trade-off in DEC-018.
+Requires `Authorization: Bearer <access token>`; a missing or invalid token is `401 AUTHENTICATION_REQUIRED`, an expired
+one is `401 SESSION_EXPIRED`.
+
+- Revokes every active session of the caller (`revoked_reason = 'LOGOUT_ALL'`), clears the refresh cookie and returns
+  `200 { "revoked": <count> }`.
+- Already issued access tokens stay valid until they expire (15 minutes); only refresh sessions are revoked, which is
+  the approved stateless-JWT trade-off in DEC-018.
 
 #### POST /api/v1/auth/forgot-password
 
 Public endpoint.
-- Request `{ "email": "..." }`; the response is always `200 { "requested": true }`, whether the email
-  exists, is inactive or is unknown (anti-enumeration).
+
+- Request `{ "email": "..." }`; the response is always `200 { "requested": true }`, whether the email exists, is
+  inactive or is unknown (anti-enumeration).
 - For an active account one single-use token is created (only its SHA-256 hash is stored, lifetime
   `PASSWORD_RESET_TOKEN_TTL` = 15 minutes) and previous unused links are invalidated.
-- The reset link is emailed through the server-side `SMTP_*` configuration. When SMTP is not
-  configured the token is still created but no email is sent and a warning is logged (no token in logs).
+- The reset link is emailed through the server-side `SMTP_*` configuration. When SMTP is not configured the token is
+  still created but no email is sent and a warning is logged (no token in logs).
 
 #### POST /api/v1/auth/reset-password
 
 Public endpoint.
-- Request `{ "token": "...", "password": "..." }`; the password must satisfy the approved policy
-  (DEC-020) or the response is `400 VALIDATION_ERROR` with a `password` detail.
-- An unknown, expired or already used token returns `400 VALIDATION_ERROR` with a `token` detail; no
-  information about the account is revealed.
-- Success stores the Argon2id hash, marks the token (and every other outstanding link of the user)
-  used, revokes every refresh session with `PASSWORD_CHANGED` and returns `200 { "reset": true }`.
+
+- Request `{ "token": "...", "password": "..." }`; the password must satisfy the approved policy (DEC-020) or the
+  response is `400 VALIDATION_ERROR` with a `password` detail.
+- An unknown, expired or already used token returns `400 VALIDATION_ERROR` with a `token` detail; no information about
+  the account is revealed.
+- Success stores the Argon2id hash, marks the token (and every other outstanding link of the user) used, revokes every
+  refresh session with `PASSWORD_CHANGED` and returns `200 { "reset": true }`.
 
 #### GET /api/v1/users/me
 
-Requires `Authorization: Bearer <access token>` (`AUTHENTICATION_REQUIRED` when missing/invalid,
-`SESSION_EXPIRED` when expired or the account is gone).
-Returns `200` with the public projection: `id`, `email`, `displayName`, `isActive`, `lastLoginAt`,
-`createdAt`, `updatedAt`. No credential field is ever returned.
+Requires `Authorization: Bearer <access token>` (`AUTHENTICATION_REQUIRED` when missing/invalid, `SESSION_EXPIRED` when
+expired or the account is gone). Returns `200` with the public projection: `id`, `email`, `displayName`, `isActive`,
+`lastLoginAt`, `createdAt`, `updatedAt`. No credential field is ever returned.
 
 #### PATCH /api/v1/users/me
 
-Requires the access token. Body `{ "displayName": "..." }`; the name is trimmed, 1-100 characters, and
-unknown properties are rejected with `VALIDATION_ERROR` (a client cannot send `roles` or other
-privilege fields). Returns the updated public projection. Ownership is structural: the token subject is
-the only account that can be read or changed here.
+Requires the access token. Body `{ "displayName": "..." }`; the name is trimmed, 1-100 characters, and unknown
+properties are rejected with `VALIDATION_ERROR` (a client cannot send `roles` or other privilege fields). Returns the
+updated public projection. Ownership is structural: the token subject is the only account that can be read or changed
+here.
 
 #### GET /api/v1/languages
 
-Public, paginated (`page`, `pageSize` per DEC-014). Only active languages are returned, ordered by
-`displayOrder` then `name`. `data` is the language list and `meta.pagination` carries `page`,
-`pageSize`, `total` and `totalPages`.
+Public, paginated (`page`, `pageSize` per DEC-014). Only active languages are returned, ordered by `displayOrder` then
+`name`. `data` is the language list and `meta.pagination` carries `page`, `pageSize`, `total` and `totalPages`.
 
 Language shape: `{ id, code, name, nativeName, displayOrder, isActive }`.
 
 #### GET /api/v1/languages/:id
 
-Public. `id` must be a UUID (`VALIDATION_ERROR` for anything else). Only active rows are visible; an
-unknown or inactive id returns `RESOURCE_NOT_FOUND`.
+Public. `id` must be a UUID (`VALIDATION_ERROR` for anything else). Only active rows are visible; an unknown or inactive
+id returns `RESOURCE_NOT_FOUND`.
 
 #### GET /api/v1/languages/:languageId/frameworks
 
-Public, paginated (`page`, `pageSize`). Returns the active frameworks of an active language, ordered by
-framework code. Framework shape: `{ id, code, name, description, isActive }`. An unknown or inactive
-language returns `RESOURCE_NOT_FOUND`.
+Public, paginated (`page`, `pageSize`). Returns the active frameworks of an active language, ordered by framework code.
+Framework shape: `{ id, code, name, description, isActive }`. An unknown or inactive language returns
+`RESOURCE_NOT_FOUND`.
 
 #### GET /api/v1/frameworks/:id/levels
 
-Public single resource. Returns the active framework with its active versions (ordered by `version`) and
-the active levels of each version (ordered by `displayOrder`):
+Public single resource. Returns the active framework with its active versions (ordered by `version`) and the active
+levels of each version (ordered by `displayOrder`):
 
 ```json
 {
@@ -327,9 +346,22 @@ the active levels of each version (ordered by `displayOrder`):
   "description": "CEFR proficiency levels A1 to C2.",
   "isActive": true,
   "versions": [
-    { "id": "...", "version": "2020", "name": "CEFR Companion Volume (2020)",
-      "levels": [{ "id": "...", "code": "A1", "name": "A1", "displayOrder": 1,
-                   "minScore": null, "maxScore": null, "isActive": true }] }
+    {
+      "id": "...",
+      "version": "2020",
+      "name": "CEFR Companion Volume (2020)",
+      "levels": [
+        {
+          "id": "...",
+          "code": "A1",
+          "name": "A1",
+          "displayOrder": 1,
+          "minScore": null,
+          "maxScore": null,
+          "isActive": true
+        }
+      ]
+    }
   ]
 }
 ```
@@ -338,8 +370,8 @@ Unknown or inactive frameworks return `RESOURCE_NOT_FOUND`; a malformed id is `V
 
 #### GET /api/v1/languages/:languageId/categories
 
-Public, bounded reference data (not paginated, like the framework-level read). Returns the active
-category tree of an active language, ordered by `displayOrder` then `name`; children are nested:
+Public, bounded reference data (not paginated, like the framework-level read). Returns the active category tree of an
+active language, ordered by `displayOrder` then `name`; children are nested:
 
 ```json
 [
@@ -352,27 +384,67 @@ category tree of an active language, ordered by `displayOrder` then `name`; chil
     "displayOrder": 3,
     "isActive": true,
     "children": [
-      { "id": "...", "parentId": "...", "name": "IELTS", "slug": "ielts",
-        "description": null, "displayOrder": 1, "isActive": true, "children": [] }
+      {
+        "id": "...",
+        "parentId": "...",
+        "name": "IELTS",
+        "slug": "ielts",
+        "description": null,
+        "displayOrder": 1,
+        "isActive": true,
+        "children": []
+      }
     ]
   }
 ]
 ```
 
-Inactive categories are omitted. A child whose parent is inactive appears as a root so it is never lost.
-An unknown or inactive language returns `RESOURCE_NOT_FOUND`; a malformed id is `VALIDATION_ERROR`.
+Inactive categories are omitted. A child whose parent is inactive appears as a root so it is never lost. An unknown or
+inactive language returns `RESOURCE_NOT_FOUND`; a malformed id is `VALIDATION_ERROR`.
+
+#### GET /api/v1/courses
+
+Public; no authentication. Lists **PUBLISHED** courses only: `DRAFT`, `IN_REVIEW`, `APPROVED` and `ARCHIVED` rows never
+appear (DEC-024).
+
+Query parameters: `page`/`pageSize` (DEC-014) plus optional `languageId`, `levelId`, `categoryId` (UUID v4), `isFree`
+(`true`/`false`) and `q` (1–100 characters after trimming, case-insensitive title match).
+
+Ordering is `publishedAt` descending with `title` ascending as the tie-breaker. Items are catalogue cards: the long
+`description`, `authorId` and workflow fields are excluded, and the full detail belongs to P4-02.
+
+```json
+{
+  "id": "...",
+  "title": "English essentials",
+  "slug": "english-essentials",
+  "shortDescription": null,
+  "thumbnailUrl": null,
+  "isFree": true,
+  "priceVnd": 0,
+  "estimatedHours": 12,
+  "publishedAt": "2026-12-20T09:00:00.000Z",
+  "version": 1,
+  "language": { "id": "...", "code": "en", "name": "English" },
+  "category": null,
+  "level": { "id": "...", "code": "A1", "name": "Beginner" }
+}
+```
+
+Invalid ids, a non-boolean `isFree`, unknown query parameters and out-of-range pagination return `400 VALIDATION_ERROR`
+with `details[]`.
 
 #### POST /api/v1/admin/courses
 
-Requires `Authorization: Bearer <access token>` and the `course.create` permission
-(`CONTENT_EDITOR`, `ADMIN`, `SUPER_ADMIN`). Creates a **DRAFT** course.
+Requires `Authorization: Bearer <access token>` and the `course.create` permission (`CONTENT_EDITOR`, `ADMIN`,
+`SUPER_ADMIN`). Creates a **DRAFT** course.
 
-Body: `languageId`, optional `categoryId`/`levelId`, `title`, `slug` (lowercase words joined by hyphens),
-`description`, optional `shortDescription`/`thumbnailUrl`/`estimatedHours`, `isFree`, optional
-`priceVnd`, and 1–20 `learningObjectives` (optional `prerequisites`).
+Body: `languageId`, optional `categoryId`/`levelId`, `title`, `slug` (lowercase words joined by hyphens), `description`,
+optional `shortDescription`/`thumbnailUrl`/`estimatedHours`, `isFree`, optional `priceVnd`, and 1–20
+`learningObjectives` (optional `prerequisites`).
 
-Rules: the language must be active; category and level must belong to that language; free courses require
-`priceVnd = 0` and paid courses require `priceVnd > 0`; the slug is unique per language.
+Rules: the language must be active; category and level must belong to that language; free courses require `priceVnd = 0`
+and paid courses require `priceVnd > 0`; the slug is unique per language.
 
 Errors: `400 VALIDATION_ERROR` with `details[]`, `401 AUTHENTICATION_REQUIRED`, `403 PERMISSION_DENIED`,
 `409 RESOURCE_CONFLICT` for a duplicate slug. Success is `201` with the course record.
@@ -380,92 +452,89 @@ Errors: `400 VALIDATION_ERROR` with `details[]`, `401 AUTHENTICATION_REQUIRED`, 
 #### PATCH /api/v1/admin/courses/:id
 
 Requires the `course.update` permission. Only `DRAFT` courses can be edited; any other status returns
-`409 RESOURCE_CONFLICT` (review/publication transitions belong to P3-10/P3-11). Editable fields are the
-same as creation except `languageId` and `status`; sending `categoryId: null` or `levelId: null` clears
-the reference. An unknown id returns `RESOURCE_NOT_FOUND`.
+`409 RESOURCE_CONFLICT` (review/publication transitions belong to P3-10/P3-11). Editable fields are the same as creation
+except `languageId` and `status`; sending `categoryId: null` or `levelId: null` clears the reference. An unknown id
+returns `RESOURCE_NOT_FOUND`.
 
 #### POST /api/v1/admin/courses/:courseId/modules
 
-Requires `course.update`. Adds a module (`title` 1–200, optional `description` ≤5000 and
-`displayOrder` ≥0) to a **DRAFT** course. An unknown course is `RESOURCE_NOT_FOUND`; a non-DRAFT course is
-`RESOURCE_CONFLICT`. Returns `201` with the module record (`isPublished` starts as `false`).
+Requires `course.update`. Adds a module (`title` 1–200, optional `description` ≤5000 and `displayOrder` ≥0) to a
+**DRAFT** course. An unknown course is `RESOURCE_NOT_FOUND`; a non-DRAFT course is `RESOURCE_CONFLICT`. Returns `201`
+with the module record (`isPublished` starts as `false`).
 
 #### PATCH /api/v1/admin/modules/:id
 
-Requires `course.update`. Updates `title`, `description` and/or `displayOrder` while the parent course is
-`DRAFT`; published or archived courses return `RESOURCE_CONFLICT` (DEC-024). An unknown module returns
-`RESOURCE_NOT_FOUND`.
+Requires `course.update`. Updates `title`, `description` and/or `displayOrder` while the parent course is `DRAFT`;
+published or archived courses return `RESOURCE_CONFLICT` (DEC-024). An unknown module returns `RESOURCE_NOT_FOUND`.
 
 #### POST /api/v1/admin/modules/:moduleId/lessons
 
 Requires the `content.create` permission. Adds a lesson to a module of a **DRAFT** course.
 
-Body: `title` (1–200), `slug` (lowercase words joined by hyphens, unique per module), optional `summary`
-(≤500), `contentBlocks` (approved v1 blocks, DEC-025), optional `estimatedMinutes` (≥0) and `displayOrder`
-(≥0).
+Body: `title` (1–200), `slug` (lowercase words joined by hyphens, unique per module), optional `summary` (≤500),
+`contentBlocks` (approved v1 blocks, DEC-025), optional `estimatedMinutes` (≥0) and `displayOrder` (≥0).
 
-Block violations return `400 VALIDATION_ERROR` with paths such as `contentBlocks[0].type`; an unknown
-module is `RESOURCE_NOT_FOUND`, a non-DRAFT course is `RESOURCE_CONFLICT`, a duplicate slug is
-`RESOURCE_CONFLICT`. Success is `201` with the lesson record (`contentVersion` starts at `1`).
+Block violations return `400 VALIDATION_ERROR` with paths such as `contentBlocks[0].type`; an unknown module is
+`RESOURCE_NOT_FOUND`, a non-DRAFT course is `RESOURCE_CONFLICT`, a duplicate slug is `RESOURCE_CONFLICT`. Success is
+`201` with the lesson record (`contentVersion` starts at `1`).
 
 #### PATCH /api/v1/admin/lessons/:id
 
-Requires the `content.update` permission. Updates metadata and/or `contentBlocks` while the parent course
-is `DRAFT`; published or archived courses return `RESOURCE_CONFLICT`. An unknown lesson returns
-`RESOURCE_NOT_FOUND`.
+Requires the `content.update` permission. Updates metadata and/or `contentBlocks` while the parent course is `DRAFT`;
+published or archived courses return `RESOURCE_CONFLICT`. An unknown lesson returns `RESOURCE_NOT_FOUND`.
 
 #### POST /api/v1/admin/vocabulary
 
-Requires `content.create`. Body: `languageId`, `term`, optional `reading`/`partOfSpeech`, `definition`,
-optional `examples` (≤10), `difficulty` (1–5, default 1), `tags` (≤10) and optional `translations`
-(≤10 entries of `{ languageCode, translation, notes? }`).
+Requires `content.create`. Body: `languageId`, `term`, optional `reading`/`partOfSpeech`, `definition`, optional
+`examples` (≤10), `difficulty` (1–5, default 1), `tags` (≤10) and optional `translations` (≤10 entries of
+`{ languageCode, translation, notes? }`).
 
-Rules: the language must be active; a term is unique per language (`RESOURCE_CONFLICT` otherwise); each
-translation language may appear once (`VALIDATION_ERROR` with `translations[i].languageCode`); ISO codes
-match `^[a-z]{2,3}(-[A-Z]{2})?$`. Success is `201` with the entry and its translations ordered by code.
+Rules: the language must be active; a term is unique per language (`RESOURCE_CONFLICT` otherwise); each translation
+language may appear once (`VALIDATION_ERROR` with `translations[i].languageCode`); ISO codes match
+`^[a-z]{2,3}(-[A-Z]{2})?$`. Success is `201` with the entry and its translations ordered by code.
 
 #### PATCH /api/v1/admin/vocabulary/:id
 
-Requires `content.update`. Updates editable fields (`term`, `reading`, `partOfSpeech`, `definition`,
-`examples`, `difficulty`, `tags`). Sending `translations` replaces the whole translation set in one
-transaction; omitting it keeps the current translations. Unknown ids return `RESOURCE_NOT_FOUND`.
+Requires `content.update`. Updates editable fields (`term`, `reading`, `partOfSpeech`, `definition`, `examples`,
+`difficulty`, `tags`). Sending `translations` replaces the whole translation set in one transaction; omitting it keeps
+the current translations. Unknown ids return `RESOURCE_NOT_FOUND`.
 
 #### POST /api/v1/admin/grammar
 
-Requires `content.create`. Body: `languageId`, optional `levelId`, `title`, `explanation`, optional
-`structure`, `examples` (≤10), `exceptions` and `displayOrder` (≥0).
+Requires `content.create`. Body: `languageId`, optional `levelId`, `title`, `explanation`, optional `structure`,
+`examples` (≤10), `exceptions` and `displayOrder` (≥0).
 
-Rules: the language must be active; a level must belong to that language (`VALIDATION_ERROR` with
-`levelId`); `title` is unique per language (`RESOURCE_CONFLICT`). Success is `201` with the grammar point.
+Rules: the language must be active; a level must belong to that language (`VALIDATION_ERROR` with `levelId`); `title` is
+unique per language (`RESOURCE_CONFLICT`). Success is `201` with the grammar point.
 
 #### PATCH /api/v1/admin/grammar/:id
 
-Requires `content.update`. Updates `title`, `explanation`, `structure`, `examples`, `exceptions`,
-`displayOrder` and `levelId`; sending `levelId: null` clears the level. A level from another language is
-rejected with `VALIDATION_ERROR`. Unknown ids return `RESOURCE_NOT_FOUND`.
+Requires `content.update`. Updates `title`, `explanation`, `structure`, `examples`, `exceptions`, `displayOrder` and
+`levelId`; sending `levelId: null` clears the level. A level from another language is rejected with `VALIDATION_ERROR`.
+Unknown ids return `RESOURCE_NOT_FOUND`.
 
 #### POST /api/v1/admin/lessons/:lessonId/exercises
 
 Requires `content.create`. Adds a single-question exercise to a lesson of a **DRAFT** course.
 
-Body: `type` (`MULTIPLE_CHOICE`, `FILL_IN_BLANK` or `TRUE_FALSE`), `prompt`, type-specific `options` and
-`correctAnswer` (DEC-026), optional `explanation`, `points` (1–100, default 1) and `displayOrder` (≥0).
+Body: `type` (`MULTIPLE_CHOICE`, `FILL_IN_BLANK` or `TRUE_FALSE`), `prompt`, type-specific `options` and `correctAnswer`
+(DEC-026), optional `explanation`, `points` (1–100, default 1) and `displayOrder` (≥0).
 
-Content violations return `400 VALIDATION_ERROR` with paths such as `options[1].id` or
-`correctAnswer.optionId`; an unknown lesson is `RESOURCE_NOT_FOUND`; a non-DRAFT course is
-`RESOURCE_CONFLICT`. `correctAnswer` is included in the staff response.
+Content violations return `400 VALIDATION_ERROR` with paths such as `options[1].id` or `correctAnswer.optionId`; an
+unknown lesson is `RESOURCE_NOT_FOUND`; a non-DRAFT course is `RESOURCE_CONFLICT`. `correctAnswer` is included in the
+staff response.
 
 #### PATCH /api/v1/admin/exercises/:id
 
 Requires `content.update`. Updates any authoring field while the parent course is `DRAFT`; the merged
-`type`/`options`/`correctAnswer` combination is re-validated. Published or archived courses return
-`RESOURCE_CONFLICT`; unknown ids return `RESOURCE_NOT_FOUND`.
+`type`/`options`/`correctAnswer` combination is re-validated. Published or archived courses return `RESOURCE_CONFLICT`;
+unknown ids return `RESOURCE_NOT_FOUND`.
 
 #### POST /api/v1/admin/courses/:id/submit-review
 
 Requires `content.submit_review`. The caller must be the stored author (`authorId`); a different caller is
-`PERMISSION_DENIED`. Only `DRAFT` courses can be submitted (`RESOURCE_CONFLICT` otherwise). Success is
-`201` with the course in `IN_REVIEW`.
+`PERMISSION_DENIED`. Only `DRAFT` courses can be submitted (`RESOURCE_CONFLICT` otherwise). Success is `201` with the
+course in `IN_REVIEW`.
 
 #### POST /api/v1/admin/courses/:id/review
 
@@ -473,8 +542,8 @@ Requires `content.review`. Body `{ "decision": "APPROVED" | "REJECTED", "comment
 
 - The course must be `IN_REVIEW` (`RESOURCE_CONFLICT` otherwise).
 - A reviewer equal to the course author is refused with `PERMISSION_DENIED` (DEC-027).
-- `REJECTED` requires a non-empty comment (`VALIDATION_ERROR` with `comment`); rejection returns the
-  course to `DRAFT` so the author can revise and resubmit.
+- `REJECTED` requires a non-empty comment (`VALIDATION_ERROR` with `comment`); rejection returns the course to `DRAFT`
+  so the author can revise and resubmit.
 - Success is `201` with `{ course, review }`; the review row is immutable (`content_reviews`).
 
 #### POST /api/v1/admin/courses/:id/publish
@@ -483,9 +552,9 @@ Requires `content.publish`. Status: implemented (P3-11, DEC-028).
 
 - Only `APPROVED` courses can be published; any other status is `RESOURCE_CONFLICT`.
 - Unknown ids return `RESOURCE_NOT_FOUND`.
-- In one transaction the course becomes `PUBLISHED` with `publishedAt` and `version`, every module, lesson
-  and exercise of the course is flagged `isPublished`, one `lesson_versions` snapshot per lesson is
-  written and a `publication_history` row is appended.
+- In one transaction the course becomes `PUBLISHED` with `publishedAt` and `version`, every module, lesson and exercise
+  of the course is flagged `isPublished`, one `lesson_versions` snapshot per lesson is written and a
+  `publication_history` row is appended.
 - `version` keeps the current value on the first publication and increments on a later publication.
 - Success is `201` with the course projection (includes `status`, `publishedAt`, `version`).
 
@@ -493,18 +562,19 @@ Requires `content.publish`. Status: implemented (P3-11, DEC-028).
 
 Requires `course.read.any`. Status: implemented (P3-11).
 
-Paginated publication history of a course, newest first, items `{ id, courseId, publishedById, version,
-publishedAt }`. Unknown ids return `RESOURCE_NOT_FOUND`.
+Paginated publication history of a course, newest first, items `{ id, courseId, publishedById, version, publishedAt }`.
+Unknown ids return `RESOURCE_NOT_FOUND`.
 
 #### GET /api/v1/admin/lessons/:id/versions
 
 Requires `course.read.any`. Status: implemented (P3-11).
 
-Paginated immutable lesson snapshots, newest version first, items `{ id, lessonId, version, title, summary,
-contentBlocks, estimatedMinutes, publishedAt, createdAt }`. Unknown lessons return `RESOURCE_NOT_FOUND`.
+Paginated immutable lesson snapshots, newest version first, items
+`{ id, lessonId, version, title, summary, contentBlocks, estimatedMinutes, publishedAt, createdAt }`. Unknown lessons
+return `RESOURCE_NOT_FOUND`.
 
-Every other endpoint in this inventory is not implemented yet. This list is a proposed endpoint
-inventory, not permission to implement all endpoints immediately.
+Every other endpoint in this inventory is not implemented yet. This list is a proposed endpoint inventory, not
+permission to implement all endpoints immediately.
 
 ## 4. Pagination
 
@@ -518,14 +588,17 @@ GET /api/v1/courses?page=1&pageSize=20
 
 Proposed values:
 
-| Parameter | Default | Minimum | Maximum |
-|---|---|---|---|
-| `page` | 1 | 1 | — |
-| `pageSize` | 20 | 1 | 100 |
+| Parameter  | Default | Minimum | Maximum |
+| ---------- | ------- | ------- | ------- |
+| `page`     | 1       | 1       | —       |
+| `pageSize` | 20      | 1       | 100     |
 
 Rules:
-- Invalid or out-of-range values are rejected with `VALIDATION_ERROR`; they are never silently clamped in a way the client cannot detect.
-- Pagination information is returned in `meta.pagination` (`page`, `pageSize`, `total`, `totalPages`) as defined in section 2.
+
+- Invalid or out-of-range values are rejected with `VALIDATION_ERROR`; they are never silently clamped in a way the
+  client cannot detect.
+- Pagination information is returned in `meta.pagination` (`page`, `pageSize`, `total`, `totalPages`) as defined in
+  section 2.
 - `pageSize` replaces the earlier `limit` example; `limit` is not part of the contract.
 - Single-resource endpoints never return `meta.pagination`.
 - Unbounded collection responses are not permitted, including admin and export endpoints.
@@ -533,6 +606,7 @@ Rules:
 ## 5. Validation
 
 Validate:
+
 - Required fields.
 - String lengths.
 - Email format.
@@ -548,6 +622,7 @@ Never rely only on frontend validation.
 ## 6. Authorization
 
 Each endpoint must document:
+
 - Authentication requirement.
 - Required permission.
 - Resource ownership condition.
@@ -556,6 +631,7 @@ Each endpoint must document:
 ## 7. OpenAPI
 
 All implemented endpoints must have:
+
 - Summary.
 - Description.
 - Request DTO.
@@ -567,6 +643,7 @@ All implemented endpoints must have:
 ## 8. Contract Changes
 
 Breaking API changes require:
+
 1. Impact analysis.
 2. Owner approval.
 3. Updated DTOs.

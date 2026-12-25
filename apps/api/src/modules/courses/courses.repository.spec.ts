@@ -9,12 +9,35 @@ interface PrismaMock {
   language: { count: jest.Mock };
   courseCategory: { findFirst: jest.Mock };
   proficiencyLevel: { findFirst: jest.Mock };
-  course: { create: jest.Mock; findUnique: jest.Mock; update: jest.Mock };
+  course: {
+    create: jest.Mock;
+    findUnique: jest.Mock;
+    update: jest.Mock;
+    findMany: jest.Mock;
+    count: jest.Mock;
+  };
+  $transaction: jest.Mock;
 }
 
 const course = {
   id: '66666666-6666-4666-8666-666666666666',
   status: 'DRAFT',
+};
+
+const catalogueCard = {
+  id: '77777777-7777-4777-8777-777777777777',
+  title: 'Published course',
+  slug: 'published-course',
+  shortDescription: null,
+  thumbnailUrl: null,
+  isFree: true,
+  priceVnd: 0,
+  estimatedHours: null,
+  publishedAt: new Date('2026-12-20T09:00:00.000Z'),
+  version: 1,
+  language: { id: '11111111-1111-4111-8111-111111111111', code: 'en', name: 'English' },
+  category: null,
+  level: null,
 };
 
 const createData = {
@@ -47,7 +70,10 @@ describe('CoursesRepository', () => {
         create: jest.fn().mockResolvedValue(course),
         findUnique: jest.fn().mockResolvedValue(course),
         update: jest.fn().mockResolvedValue(course),
+        findMany: jest.fn().mockResolvedValue([catalogueCard]),
+        count: jest.fn().mockResolvedValue(1),
       },
+      $transaction: jest.fn((operations: Promise<unknown>[]) => Promise.all(operations)),
     };
     repository = new CoursesRepository(prisma as unknown as PrismaService);
   });
@@ -116,5 +142,54 @@ describe('CoursesRepository', () => {
 
   it('finds a course by id', async () => {
     await expect(repository.findById(course.id)).resolves.toEqual(course);
+  });
+
+  it('exposes only published courses and applies every supplied catalogue filter', async () => {
+    const page = await repository.findPublishedPage(
+      {
+        languageId: createData.languageId,
+        levelId: '88888888-8888-4888-8888-888888888888',
+        categoryId: '99999999-9999-4999-8999-999999999999',
+        isFree: true,
+        search: 'english',
+      },
+      20,
+      20
+    );
+
+    const where = {
+      status: 'PUBLISHED',
+      languageId: createData.languageId,
+      levelId: '88888888-8888-4888-8888-888888888888',
+      categoryId: '99999999-9999-4999-8999-999999999999',
+      isFree: true,
+      title: { contains: 'english', mode: 'insensitive' },
+    };
+
+    expect(page).toEqual({ items: [catalogueCard], total: 1 });
+    expect(prisma.course.findMany).toHaveBeenCalledWith({
+      where,
+      select: expect.objectContaining({ id: true, title: true, priceVnd: true, publishedAt: true }),
+      orderBy: [{ publishedAt: { sort: 'desc', nulls: 'last' } }, { title: 'asc' }],
+      skip: 20,
+      take: 20,
+    });
+    expect(prisma.course.count).toHaveBeenCalledWith({ where });
+  });
+
+  it('keeps unpublished statuses out and drops empty filters', async () => {
+    await repository.findPublishedPage({}, 0, 20);
+
+    expect(prisma.course.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { status: 'PUBLISHED' }, skip: 0, take: 20 })
+    );
+  });
+
+  it('keeps an explicit isFree=false filter', async () => {
+    await repository.findPublishedPage({ isFree: false }, 0, 20);
+
+    expect(prisma.course.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { status: 'PUBLISHED', isFree: false } })
+    );
   });
 });

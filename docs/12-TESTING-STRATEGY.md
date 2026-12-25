@@ -1,32 +1,38 @@
-
 # Testing Strategy
 
 ## 1. Goals
 
 Tests must verify behavior, business rules, security and integration boundaries.
 
-Passing tests do not automatically prove the whole system is correct, but untested critical behavior must never be reported as verified.
+Passing tests do not automatically prove the whole system is correct, but untested critical behavior must never be
+reported as verified.
 
 ## 2. Test Levels
 
 ### Unit Tests
+
 Test individual functions, services and business rules.
 
 ### Integration Tests
+
 Test modules with database or external dependency boundaries.
 
 ### API Tests
+
 Test request validation, responses and authorization.
 
 ### E2E Tests
+
 Test complete user workflows.
 
 ### UI Tests
+
 Test critical frontend interactions and states.
 
 ## 3. Required Test Areas
 
 ### Authentication
+
 - Registration.
 - Login.
 - Logout.
@@ -36,12 +42,14 @@ Test critical frontend interactions and states.
 - Reuse detection.
 
 ### Authorization
+
 - Unauthenticated access.
 - Insufficient permission.
 - Resource ownership.
 - Admin-only operations.
 
 ### Learning
+
 - Published content visibility.
 - Enrollment.
 - Lesson access.
@@ -50,6 +58,7 @@ Test critical frontend interactions and states.
 - Progress consistency.
 
 ### CMS
+
 - Draft.
 - Submission.
 - Review.
@@ -59,6 +68,7 @@ Test critical frontend interactions and states.
 - Version history.
 
 ### AI
+
 - Quota.
 - Entitlement.
 - Provider timeout.
@@ -67,6 +77,7 @@ Test critical frontend interactions and states.
 - Usage records.
 
 ### Payment
+
 - Signature validation.
 - Amount verification.
 - Duplicate callback.
@@ -86,6 +97,7 @@ Test critical frontend interactions and states.
 Use mocks or test environments for external AI and VNPay integrations.
 
 Clearly distinguish:
+
 - Mock test.
 - Sandbox integration test.
 - Production verification.
@@ -101,6 +113,7 @@ Before running a command, inspect package.json or the relevant project configura
 ## 7. Definition of Test Completion
 
 Report:
+
 - Exact command.
 - Environment.
 - Pass/fail count.
@@ -118,37 +131,47 @@ Report:
 TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:5432/polyglot_academy_test?schema=public pnpm test:e2e
 ```
 
-Preparation (`apps/api/test/e2e-db.ts`) creates the database when missing, runs
-`prisma migrate deploy`, seeds the role/permission matrix and is safe to repeat. `test/setup-env.ts`
-forces the suite onto the test database with a test JWT secret, so the developer database is never
-touched. The suite covers registration and duplicates, login failures/success, `/users/me`, refresh
-rotation, reuse detection, logout/logout-all and password recovery, then deletes the accounts it
-created.
+Preparation (`apps/api/test/e2e-db.ts`) creates the database when missing, runs `prisma migrate deploy`, seeds the
+role/permission matrix and is safe to repeat. `test/setup-env.ts` forces the suite onto the test database with a test
+JWT secret, so the developer database is never touched. The suite covers registration and duplicates, login
+failures/success, `/users/me`, refresh rotation, reuse detection, logout/logout-all and password recovery, then deletes
+the accounts it created.
 
-Known limitation: without SMTP credentials no recovery email is delivered; the suite injects a known
-reset token directly and exercises the token-consumption path.
+Known limitation: without SMTP credentials no recovery email is delivered; the suite injects a known reset token
+directly and exercises the token-consumption path.
 
 ## 9. CMS Integration Suite (P3-12)
 
-`apps/api/test/cms.e2e-spec.ts` drives the complete authoring chain through the public HTTP surface
-(guards, DTO validation, services and Prisma) rather than writing rows directly, so the guards and the
-content lifecycle are covered together:
+`apps/api/test/cms.e2e-spec.ts` drives the complete authoring chain through the public HTTP surface (guards, DTO
+validation, services and Prisma) rather than writing rows directly, so the guards and the content lifecycle are covered
+together:
 
 1. Authorization matrix: 401 without a token, 403 for a learner and for a reviewer trying to submit.
-2. Validation paths: missing objectives, inconsistent pricing, duplicate slug, unknown course/module/
-   lesson, malformed lesson block and malformed multiple-choice options all return their documented
-   status and field-level `error.details`.
-3. Happy path with a detour: editor creates course -> module -> two lessons -> exercise, submits,
-   content freezes (409 on every write), reviewer rejects without a comment (400) and with one (course
-   returns to DRAFT), the author edits and resubmits, the reviewer approves, an editor and a learner are
-   refused at publication (403), an administrator publishes (201).
-4. Persistence assertions: one `publication_history` row with the administrator as publisher, one
-   `lesson_versions` snapshot per lesson with the original blocks, `is_published` and `version` fan-out
-   on modules, lessons and exercises, both `content_reviews` decisions stored, and a second publication
-   refused with 409.
-5. Read surface: paginated publication history and lesson versions for permitted readers (200), 403 for
-   a caller without `course.read.any`, 401 without a token, 404 for unknown ids.
+2. Validation paths: missing objectives, inconsistent pricing, duplicate slug, unknown course/module/ lesson, malformed
+   lesson block and malformed multiple-choice options all return their documented status and field-level
+   `error.details`.
+3. Happy path with a detour: editor creates course -> module -> two lessons -> exercise, submits, content freezes (409
+   on every write), reviewer rejects without a comment (400) and with one (course returns to DRAFT), the author edits
+   and resubmits, the reviewer approves, an editor and a learner are refused at publication (403), an administrator
+   publishes (201).
+4. Persistence assertions: one `publication_history` row with the administrator as publisher, one `lesson_versions`
+   snapshot per lesson with the original blocks, `is_published` and `version` fan-out on modules, lessons and exercises,
+   both `content_reviews` decisions stored, and a second publication refused with 409.
+5. Read surface: paginated publication history and lesson versions for permitted readers (200), 403 for a caller without
+   `course.read.any`, 401 without a token, 404 for unknown ids.
 
-Run it with the same command as the auth suite (`pnpm test:e2e`); the CMS suite adds three tests and
-needs a few extra seconds because every scenario registers its own Argon2id accounts.
+Run it with the same command as the auth suite (`pnpm test:e2e`); the CMS suite adds three tests and needs a few extra
+seconds because every scenario registers its own Argon2id accounts.
 
+## 10. Public Catalogue Suite (P4-01)
+
+`apps/api/test/course-catalogue.e2e-spec.ts` seeds one dedicated inactive-by-convention language (`xx-p401`) with two
+PUBLISHED courses plus one DRAFT and one ARCHIVED course, then filters by that language id so the assertions stay
+independent of other suites' data:
+
+1. Only PUBLISHED rows are returned, newest `publishedAt` first, with `meta.pagination`.
+2. The card projection omits `authorId`, the long `description` and `status`, and nests the language.
+3. `isFree`, `q` (case-insensitive title search) and an unmatched `levelId` narrow the page as documented.
+4. Malformed `categoryId`, non-boolean `isFree` and unknown query parameters return `400 VALIDATION_ERROR`.
+
+The suite deletes its courses and the language in `afterAll`, so the test database returns to the seeded state.

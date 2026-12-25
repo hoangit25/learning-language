@@ -5,11 +5,11 @@ Version: 1.0
 
 ## 1. Project Status
 
-Current phase: Phase 3 — Language and Content Management
+Current phase: Phase 4 — Student Learning
 
 Overall status: IN PROGRESS
 
-Current task: P4-01
+Current task: P4-02
 
 Only one task may be actively implemented at a time.
 
@@ -67,8 +67,11 @@ Status summary (2026-12-16):
 - Phase 3: P3-12 DONE. The CMS integration suite drives authoring, freezing, rejection, resubmission,
   approval and publication through the real HTTP surface and asserts the stored publication/version rows
   (docs/12 section 9). Phase 3 is complete.
-- `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm build` are green across all six JS workspaces (API: 342
-  Jest tests; e2e 59 tests across 13 suites).
+- Phase 4: P4-01 DONE. `GET /api/v1/courses` is the public published-only catalogue with language, level,
+  category, price-model and title-search filters, DEC-014 pagination and a card projection that omits
+  `authorId`, the long description and workflow fields.
+- `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm build` are green across all six JS workspaces (API: 350
+  Jest tests; e2e 64 tests across 14 suites).
 - Environment validation has exactly one schema (`packages/shared-config` -> compiled `dist/`); `apps/api` is a thin adapter (P1-11).
 - CI (`.github/workflows/ci.yml`) targets `master`, requires no secret, and is **verified on GitHub
   Actions** (run 50014681701, 2026-12-17: quality gates, unit + e2e tests, Python tests, audit and
@@ -159,7 +162,7 @@ Acceptance:
 
 ## 7. Phase 4 — Student Learning
 
-- [ ] P4-01 Public course catalogue.
+- [x] P4-01 Public course catalogue. (`GET /api/v1/courses` public read of PUBLISHED courses only with language/level/category/isFree/q filters, `publishedAt` descending then `title`, DEC-014 pagination and a card projection without `authorId`, long description or workflow fields; unit + e2e verified)
 - [ ] P4-02 Course detail.
 - [ ] P4-03 Enrollment and access rules.
 - [ ] P4-04 Lesson player.
@@ -2855,6 +2858,62 @@ Decisions required:
 
 Next task:
 - P4-01 Public course catalogue.
+
+### Session 41 — 2026-12-25
+
+Task: P4-01 Public course catalogue.
+Status: DONE
+
+Implemented:
+- `GET /api/v1/courses` (public, no authentication, `courses` module with a dedicated
+  `CourseCatalogueController` alongside the guarded `admin/courses` controller). Only `PUBLISHED`
+  courses are listed; DRAFT, IN_REVIEW, APPROVED and ARCHIVED rows never appear.
+- `CourseCatalogueQueryDto extends PaginationQueryDto` adds optional `languageId`, `levelId`,
+  `categoryId` (UUID v4), `isFree` (documented `true`/`false` strings are coerced, anything else fails
+  `@IsBoolean`) and `q` (trimmed, 1–100 characters). Unknown query parameters are rejected by the
+  global whitelist pipe.
+- `CoursesRepository.findPublishedPage` builds the status-plus-filter `where` once and runs
+  `findMany`/`count` in one `$transaction`, ordered by `publishedAt` descending (nulls last) then
+  `title` ascending, with the new `PUBLIC_COURSE_CARD_SELECT` projection: no `authorId`, no long
+  `description`, no workflow fields; `language`, `category` and `level` are nested summaries.
+- `CoursesService.listPublished` resolves pagination (DEC-014), trims the search term and returns the
+  standard `{ items, pagination }` payload so `meta.pagination` is filled by the response interceptor.
+- Tests: repository filters/ordering/transaction, service pagination and blank-search handling,
+  controller coercion plus rejection paths, and a new real-database E2E suite.
+- Docs: endpoint inventory and contract in `docs/04-API-SPECIFICATION.md`, new suite description in
+  `docs/12-TESTING-STRATEGY.md` section 10.
+
+Files created:
+- apps/api/src/modules/courses/course-catalogue.controller.ts
+- apps/api/src/modules/courses/course-catalogue.controller.spec.ts
+- apps/api/src/modules/courses/dto/course-catalogue-query.dto.ts
+- apps/api/test/course-catalogue.e2e-spec.ts
+
+Files modified:
+- apps/api/src/modules/courses/course.types.ts, courses.repository.ts, courses.service.ts,
+  courses.module.ts, courses.repository.spec.ts, courses.service.spec.ts
+- docs/04-API-SPECIFICATION.md, docs/12-TESTING-STRATEGY.md, PLAN.md
+
+Files deleted:
+- none
+
+Tests (Windows 11, Node 22.23.4, pnpm 9.0.0, Docker PostgreSQL 16 on 5433):
+- Unit: `pnpm --filter @polyglot/api run test` -> **64 suites / 350 tests passed** (was 63 / 342).
+- E2E: `pnpm test:e2e` -> **14 suites / 64 tests passed** (5 catalogue + previously 59).
+- Root gates: typecheck, lint, format:check:code, tests and build all green.
+
+Issues:
+- KI-22 (Jest worker exit warning) is unchanged and still needs a `--detectOpenHandles` triage.
+- The catalogue exposes `PUBLISHED` rows only, so a course whose `published_at` is null (only possible
+  outside the P3-11 workflow) sorts last; the workflow always stamps the timestamp.
+- Course detail (modules/lessons/snapshot content) remains P4-02/P4-04.
+- KI-02 and F-01 remain unchanged; F-01 must be fixed before P5-05.
+
+Decisions required:
+- none.
+
+Next task:
+- P4-02 Course detail.
 
 ## 14. Session Update Template
 
