@@ -2959,6 +2959,8 @@ Tests (Windows 11, Node 22.23.4, pnpm 9.0.0, Docker PostgreSQL 16 on 5433):
 - Unit: `pnpm --filter @polyglot/api run test` -> **64 suites / 356 tests passed** (was 64 / 350).
 - E2E: `pnpm test:e2e` -> **15 suites / 68 tests passed** (4 detail + previously 64).
 - Root gates: typecheck, lint, format:check:code, tests and build all green (web 3, admin 4).
+- CI: pull request #17 -> 5/5 jobs success (run 51776419485); `master` after squash-merge
+  (`8c1e460`) -> 5/5 jobs success (run 51777226613).
 
 Issues:
 - KI-22 (Jest worker exit warning) is unchanged and still needs a `--detectOpenHandles` triage.
