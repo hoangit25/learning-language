@@ -175,3 +175,19 @@ independent of other suites' data:
 4. Malformed `categoryId`, non-boolean `isFree` and unknown query parameters return `400 VALIDATION_ERROR`.
 
 The suite deletes its courses and the language in `afterAll`, so the test database returns to the seeded state.
+
+## 11. Course Detail Suite (P4-02)
+
+`apps/api/test/course-detail.e2e-spec.ts` seeds a language (`xx-p402`) with one PUBLISHED course that has a published
+module, a draft module, two published lessons (out of order), an unpublished lesson and a published exercise, plus a
+DRAFT and an ARCHIVED course:
+
+1. The detail payload carries description, objectives, prerequisites and `version`, and the `curriculum` totals count
+   only published content (`moduleCount`, `lessonCount`, `totalEstimatedMinutes`).
+2. Module and lesson outlines keep `displayOrder` order, and unpublished modules/lessons stay hidden.
+3. The projection omits `authorId`, `status`, audit timestamps, `contentBlocks` and `correctAnswer`, and no `exercises`
+   collection is exposed.
+4. DRAFT, ARCHIVED and unknown ids all return the same `404 RESOURCE_NOT_FOUND`, and a malformed id returns
+   `400 VALIDATION_ERROR`.
+
+Delete order in `afterAll`: exercises -> lessons -> modules -> courses -> language.

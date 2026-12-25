@@ -8,7 +8,12 @@ import {
   resolvePageRequest,
 } from '../../common/pagination/pagination';
 
-import type { CourseRecord, PublicCourseCard } from './course.types';
+import type {
+  CourseRecord,
+  PublicCourseCard,
+  PublicCourseDetail,
+  PublicCourseDetailRecord,
+} from './course.types';
 import { CoursesRepository } from './courses.repository';
 import type { CourseCatalogueQueryDto } from './dto/course-catalogue-query.dto';
 import type { CreateCourseDto, UpdateCourseDto } from './dto/course.dto';
@@ -35,6 +40,20 @@ export class CoursesService {
     );
 
     return paginated(items, query, total);
+  }
+
+  /**
+   * Public detail read (P4-02). Unpublished, archived and unknown ids all resolve to the same 404 so
+   * the endpoint never confirms that an outer-status course exists.
+   */
+  async getPublishedDetail(id: string): Promise<PublicCourseDetail> {
+    const course = await this.courses.findPublishedDetail(id);
+
+    if (!course) {
+      throw new AppException(ERROR_CODES.RESOURCE_NOT_FOUND, 'Không tìm thấy khóa học đã xuất bản');
+    }
+
+    return toPublicCourseDetail(course);
   }
 
   async create(input: CreateCourseDto, authorId: string): Promise<CourseRecord> {
@@ -156,4 +175,20 @@ export class CoursesService {
 
     return new AppException(ERROR_CODES.VALIDATION_ERROR, 'Dữ liệu khóa học không hợp lệ', details);
   }
+}
+
+/** Folds the flat curriculum rows into the documented detail response (P4-02). */
+function toPublicCourseDetail(course: PublicCourseDetailRecord): PublicCourseDetail {
+  const { modules, ...rest } = course;
+  const lessons = modules.flatMap((module) => module.lessons);
+
+  return {
+    ...rest,
+    curriculum: {
+      moduleCount: modules.length,
+      lessonCount: lessons.length,
+      totalEstimatedMinutes: lessons.reduce((total, lesson) => total + lesson.estimatedMinutes, 0),
+      modules,
+    },
+  };
 }

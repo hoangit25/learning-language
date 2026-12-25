@@ -9,7 +9,7 @@ Current phase: Phase 4 — Student Learning
 
 Overall status: IN PROGRESS
 
-Current task: P4-02
+Current task: P4-03
 
 Only one task may be actively implemented at a time.
 
@@ -70,8 +70,12 @@ Status summary (2026-12-16):
 - Phase 4: P4-01 DONE. `GET /api/v1/courses` is the public published-only catalogue with language, level,
   category, price-model and title-search filters, DEC-014 pagination and a card projection that omits
   `authorId`, the long description and workflow fields.
-- `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm build` are green across all six JS workspaces (API: 350
-  Jest tests; e2e 64 tests across 14 suites).
+- Phase 4: P4-02 DONE. `GET /api/v1/courses/:id` returns one PUBLISHED course with description,
+  objectives, prerequisites and a published-only curriculum outline (`curriculum.moduleCount`,
+  `lessonCount`, `totalEstimatedMinutes`, `displayOrder` ordering); unpublished ids collapse into the
+  same 404, and lesson bodies/answers stay behind the player (docs/12 section 11).
+- `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm build` are green across all six JS workspaces (API: 356
+  Jest tests; e2e 68 tests across 15 suites).
 - Environment validation has exactly one schema (`packages/shared-config` -> compiled `dist/`); `apps/api` is a thin adapter (P1-11).
 - CI (`.github/workflows/ci.yml`) targets `master`, requires no secret, and is **verified on GitHub
   Actions** (run 50014681701, 2026-12-17: quality gates, unit + e2e tests, Python tests, audit and
@@ -163,7 +167,7 @@ Acceptance:
 ## 7. Phase 4 — Student Learning
 
 - [x] P4-01 Public course catalogue. (`GET /api/v1/courses` public read of PUBLISHED courses only with language/level/category/isFree/q filters, `publishedAt` descending then `title`, DEC-014 pagination and a card projection without `authorId`, long description or workflow fields; unit + e2e verified)
-- [ ] P4-02 Course detail.
+- [x] P4-02 Course detail. (Public `GET /api/v1/courses/:id` returns one PUBLISHED course with description, objectives, prerequisites, `version` and a published-only `curriculum` outline (moduleCount/lessonCount/totalEstimatedMinutes, `displayOrder` ordering); DRAFT/ARCHIVED/unknown ids collapse into one 404; projection omits `authorId`, `status`, audit timestamps, `contentBlocks` and answers; unit + e2e verified)
 - [ ] P4-03 Enrollment and access rules.
 - [ ] P4-04 Lesson player.
 - [ ] P4-05 Vocabulary learning.
@@ -2916,6 +2920,57 @@ Decisions required:
 
 Next task:
 - P4-02 Course detail.
+
+### Session 42 — 2026-12-25
+
+Task:
+- P4-02 Course detail (`feature/p4-02-course-detail`; PR to `master`).
+- Status: DONE.
+
+Implemented:
+- `GET /api/v1/courses/:id` (public) returns one PUBLISHED course: description, short description,
+  thumbnail, price model, estimated hours, objectives, prerequisites, `publishedAt` and `version`, plus
+  `language` (with native name), `category` and `level` summaries.
+- `curriculum` bundle: `moduleCount`, `lessonCount`, `totalEstimatedMinutes` and the outline itself,
+  limited to published modules and published lessons ordered by `displayOrder` then `title`.
+- DRAFT, IN_REVIEW, APPROVED, ARCHIVED and unknown ids all return the same `404 RESOURCE_NOT_FOUND`
+  (the status filter runs inside the query, so unpublished rows cannot be detected); a malformed id is
+  rejected by `ParseUUIDPipe` with `400 VALIDATION_ERROR`.
+- The projection omits `authorId`, `status`, audit timestamps, `contentBlocks`, exercises and answers.
+
+Files changed:
+- apps/api/src/modules/courses/course.types.ts (detail + outline selects and response types)
+- apps/api/src/modules/courses/courses.repository.ts (`findPublishedDetail`)
+- apps/api/src/modules/courses/courses.service.ts (`getPublishedDetail`, curriculum folding)
+- apps/api/src/modules/courses/course-catalogue.controller.ts (`GET :id`)
+- apps/api/src/modules/courses/courses.repository.spec.ts
+- apps/api/src/modules/courses/courses.service.spec.ts
+- apps/api/src/modules/courses/course-catalogue.controller.spec.ts
+- apps/api/test/course-detail.e2e-spec.ts
+- docs/04-API-SPECIFICATION.md, docs/12-TESTING-STRATEGY.md, PLAN.md
+
+Files created:
+- apps/api/test/course-detail.e2e-spec.ts
+
+Files deleted:
+- none
+
+Tests (Windows 11, Node 22.23.4, pnpm 9.0.0, Docker PostgreSQL 16 on 5433):
+- Unit: `pnpm --filter @polyglot/api run test` -> **64 suites / 356 tests passed** (was 64 / 350).
+- E2E: `pnpm test:e2e` -> **15 suites / 68 tests passed** (4 detail + previously 64).
+- Root gates: typecheck, lint, format:check:code, tests and build all green (web 3, admin 4).
+
+Issues:
+- KI-22 (Jest worker exit warning) is unchanged and still needs a `--detectOpenHandles` triage.
+- The outline reads the live rows flagged `is_published`; the immutable snapshot served to enrolled
+  learners remains P4-04.
+- KI-02 and F-01 remain unchanged; F-01 must be fixed before P5-05.
+
+Decisions required:
+- none.
+
+Next task:
+- P4-03 Enrollment and access rules.
 
 ## 14. Session Update Template
 

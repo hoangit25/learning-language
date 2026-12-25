@@ -46,6 +46,7 @@ describe('CoursesService', () => {
   const findById = jest.fn();
   const update = jest.fn();
   const findPublishedPage = jest.fn();
+  const findPublishedDetail = jest.fn();
   let service: CoursesService;
 
   const catalogueCard = {
@@ -62,6 +63,7 @@ describe('CoursesService', () => {
     findById.mockReset().mockResolvedValue(draftCourse);
     update.mockReset().mockResolvedValue({ ...draftCourse, title: 'New title' });
     findPublishedPage.mockReset().mockResolvedValue({ items: [catalogueCard], total: 1 });
+    findPublishedDetail.mockReset().mockResolvedValue(null);
 
     service = new CoursesService({
       isLanguageActive,
@@ -71,6 +73,7 @@ describe('CoursesService', () => {
       findById,
       update,
       findPublishedPage,
+      findPublishedDetail,
     } as unknown as CoursesRepository);
   });
 
@@ -217,5 +220,99 @@ describe('CoursesService', () => {
 
     expect(data.category).toEqual({ disconnect: true });
     expect(data.level).toEqual({ disconnect: true });
+  });
+
+  it('returns the published detail with curriculum totals', async () => {
+    findPublishedDetail.mockResolvedValue({
+      id: courseId,
+      title: 'Published course',
+      slug: 'published-course',
+      description: 'Description',
+      shortDescription: null,
+      thumbnailUrl: null,
+      isFree: true,
+      priceVnd: 0,
+      estimatedHours: 10,
+      learningObjectives: ['Objective'],
+      prerequisites: [],
+      publishedAt: new Date('2026-12-20T09:00:00.000Z'),
+      version: 2,
+      language: { id: languageId, code: 'en', name: 'English', nativeName: 'English' },
+      category: null,
+      level: null,
+      modules: [
+        {
+          id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+          title: 'Module one',
+          description: null,
+          displayOrder: 1,
+          lessons: [
+            {
+              id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+              title: 'Lesson one',
+              slug: 'lesson-one',
+              summary: null,
+              estimatedMinutes: 15,
+              displayOrder: 1,
+              version: 1,
+            },
+            {
+              id: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
+              title: 'Lesson two',
+              slug: 'lesson-two',
+              summary: null,
+              estimatedMinutes: 25,
+              displayOrder: 2,
+              version: 1,
+            },
+          ],
+        },
+        {
+          id: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd',
+          title: 'Module two',
+          description: 'Second module',
+          displayOrder: 2,
+          lessons: [
+            {
+              id: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',
+              title: 'Lesson three',
+              slug: 'lesson-three',
+              summary: null,
+              estimatedMinutes: 10,
+              displayOrder: 1,
+              version: 3,
+            },
+          ],
+        },
+      ],
+    });
+
+    const detail = await service.getPublishedDetail(courseId);
+
+    expect(findPublishedDetail).toHaveBeenCalledWith(courseId);
+    expect(detail).toEqual(
+      expect.objectContaining({
+        id: courseId,
+        title: 'Published course',
+        version: 2,
+      })
+    );
+    expect(detail).not.toHaveProperty('authorId');
+    expect(detail.curriculum).toEqual({
+      moduleCount: 2,
+      lessonCount: 3,
+      totalEstimatedMinutes: 50,
+      modules: expect.any(Array),
+    });
+    expect(detail.curriculum.modules).toHaveLength(2);
+  });
+
+  it('hides unpublished and unknown courses behind the same 404', async () => {
+    findPublishedDetail.mockResolvedValue(null);
+
+    const error = await service.getPublishedDetail(courseId).catch((thrown: unknown) => thrown);
+
+    expect((error as AppException).code).toBe(ERROR_CODES.RESOURCE_NOT_FOUND);
+    expect((error as AppException).status).toBe(404);
   });
 });

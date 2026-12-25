@@ -194,6 +194,7 @@ is tracked as KI-07 because the API does not import that package yet.
 - `GET /api/v1/admin/courses/:id/publications` - paginated publication history of a course (P3-11).
 - `GET /api/v1/admin/lessons/:id/versions` - paginated immutable lesson snapshots (P3-11).
 - `GET /api/v1/courses` - published course catalogue with filters and pagination (P4-01).
+- `GET /api/v1/courses/:id` - read one published course with its curriculum outline (P4-02).
 
 #### POST /api/v1/auth/register
 
@@ -433,6 +434,64 @@ Ordering is `publishedAt` descending with `title` ascending as the tie-breaker. 
 
 Invalid ids, a non-boolean `isFree`, unknown query parameters and out-of-range pagination return `400 VALIDATION_ERROR`
 with `details[]`.
+
+#### GET /api/v1/courses/:id
+
+Public; no authentication. Returns the detail of one **PUBLISHED** course. `DRAFT`, `IN_REVIEW`, `APPROVED`, `ARCHIVED`
+and unknown ids all return `404 RESOURCE_NOT_FOUND` so the endpoint never confirms that an unpublished course exists; a
+malformed id returns `400 VALIDATION_ERROR`.
+
+The payload extends the catalogue card with `description`, `learningObjectives`, `prerequisites` and a `curriculum`
+outline:
+
+```json
+{
+  "id": "...",
+  "title": "English essentials",
+  "slug": "english-essentials",
+  "description": "Full description",
+  "shortDescription": null,
+  "thumbnailUrl": null,
+  "isFree": true,
+  "priceVnd": 0,
+  "estimatedHours": 12,
+  "learningObjectives": ["Objective one"],
+  "prerequisites": [],
+  "publishedAt": "2026-12-20T09:00:00.000Z",
+  "version": 2,
+  "language": { "id": "...", "code": "en", "name": "English", "nativeName": "English" },
+  "category": null,
+  "level": { "id": "...", "code": "A1", "name": "Beginner" },
+  "curriculum": {
+    "moduleCount": 1,
+    "lessonCount": 2,
+    "totalEstimatedMinutes": 30,
+    "modules": [
+      {
+        "id": "...",
+        "title": "Module one",
+        "description": "First module",
+        "displayOrder": 1,
+        "lessons": [
+          {
+            "id": "...",
+            "title": "Lesson one",
+            "slug": "lesson-one",
+            "summary": "First lesson",
+            "estimatedMinutes": 10,
+            "displayOrder": 1,
+            "version": 1
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+Only published modules and published lessons appear in the outline, ordered by `displayOrder` then `title`. `authorId`,
+`status` and audit timestamps never leave the server; lesson bodies (`contentBlocks`) and exercise answers belong to the
+enrollment-gated player (P4-04).
 
 #### POST /api/v1/admin/courses
 

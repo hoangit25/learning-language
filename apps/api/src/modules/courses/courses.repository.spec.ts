@@ -12,6 +12,7 @@ interface PrismaMock {
   course: {
     create: jest.Mock;
     findUnique: jest.Mock;
+    findFirst: jest.Mock;
     update: jest.Mock;
     findMany: jest.Mock;
     count: jest.Mock;
@@ -69,6 +70,7 @@ describe('CoursesRepository', () => {
       course: {
         create: jest.fn().mockResolvedValue(course),
         findUnique: jest.fn().mockResolvedValue(course),
+        findFirst: jest.fn().mockResolvedValue(null),
         update: jest.fn().mockResolvedValue(course),
         findMany: jest.fn().mockResolvedValue([catalogueCard]),
         count: jest.fn().mockResolvedValue(1),
@@ -190,6 +192,54 @@ describe('CoursesRepository', () => {
 
     expect(prisma.course.findMany).toHaveBeenCalledWith(
       expect.objectContaining({ where: { status: 'PUBLISHED', isFree: false } })
+    );
+  });
+
+  it('reads the published detail with a status filter and outline projection', async () => {
+    const detail = { ...catalogueCard, modules: [] };
+
+    prisma.course.findFirst.mockResolvedValue(detail);
+
+    await expect(repository.findPublishedDetail(course.id)).resolves.toEqual(detail);
+
+    const args = prisma.course.findFirst.mock.calls[0][0] as {
+      where: Record<string, unknown>;
+      select: Record<string, unknown>;
+    };
+
+    expect(args.where).toEqual({ id: course.id, status: 'PUBLISHED' });
+    expect(args.select).toEqual(
+      expect.objectContaining({
+        description: true,
+        learningObjectives: true,
+        prerequisites: true,
+      })
+    );
+    expect(args.select).not.toHaveProperty('authorId');
+    expect(args.select).not.toHaveProperty('status');
+
+    const modules = args.select.modules as {
+      where: Record<string, unknown>;
+      orderBy: unknown;
+      select: Record<string, unknown>;
+    };
+
+    expect(modules.where).toEqual({ isPublished: true });
+    expect(modules.orderBy).toEqual([{ displayOrder: 'asc' }, { title: 'asc' }]);
+
+    const lessons = modules.select.lessons as {
+      where: Record<string, unknown>;
+      select: Record<string, unknown>;
+    };
+
+    expect(lessons.where).toEqual({ isPublished: true });
+    expect(lessons.select).not.toHaveProperty('contentBlocks');
+  });
+
+  it('returns null when the course is not published', async () => {
+    await expect(repository.findPublishedDetail(course.id)).resolves.toBeNull();
+    expect(prisma.course.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: course.id, status: 'PUBLISHED' } })
     );
   });
 });
