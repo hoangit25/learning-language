@@ -49,3 +49,71 @@ export const PUBLIC_COURSE_CARD_SELECT = {
 export type PublicCourseCard = Prisma.CourseGetPayload<{
   select: typeof PUBLIC_COURSE_CARD_SELECT;
 }>;
+
+/**
+ * Curriculum outline entry (P4-02). Only published lessons of published modules are exposed; lesson
+ * bodies (`content_blocks`) and exercise answers stay behind the enrollment-gated player (P4-04).
+ */
+export const PUBLIC_LESSON_OUTLINE_SELECT = {
+  id: true,
+  title: true,
+  slug: true,
+  summary: true,
+  estimatedMinutes: true,
+  displayOrder: true,
+  version: true,
+} satisfies Prisma.LessonSelect;
+
+export const PUBLIC_MODULE_OUTLINE_SELECT = {
+  id: true,
+  title: true,
+  description: true,
+  displayOrder: true,
+  lessons: {
+    where: { isPublished: true },
+    orderBy: [{ displayOrder: 'asc' }, { title: 'asc' }],
+    select: PUBLIC_LESSON_OUTLINE_SELECT,
+  },
+} satisfies Prisma.CourseModuleSelect;
+
+/**
+ * Public course detail (P4-02). Same exclusions as the catalogue card plus the published curriculum
+ * outline; `authorId`, `status` and timestamps never leave the server.
+ */
+export const PUBLIC_COURSE_DETAIL_SELECT = {
+  id: true,
+  title: true,
+  slug: true,
+  description: true,
+  shortDescription: true,
+  thumbnailUrl: true,
+  isFree: true,
+  priceVnd: true,
+  estimatedHours: true,
+  learningObjectives: true,
+  prerequisites: true,
+  publishedAt: true,
+  version: true,
+  language: { select: { id: true, code: true, name: true, nativeName: true } },
+  category: { select: { id: true, name: true, slug: true } },
+  level: { select: { id: true, code: true, name: true } },
+  modules: {
+    where: { isPublished: true },
+    orderBy: [{ displayOrder: 'asc' }, { title: 'asc' }],
+    select: PUBLIC_MODULE_OUTLINE_SELECT,
+  },
+} satisfies Prisma.CourseSelect;
+
+export type PublicCourseDetailRecord = Prisma.CourseGetPayload<{
+  select: typeof PUBLIC_COURSE_DETAIL_SELECT;
+}>;
+
+/** Response shape of `GET /api/v1/courses/:id`; modules are nested under `curriculum`. */
+export interface PublicCourseDetail extends Omit<PublicCourseDetailRecord, 'modules'> {
+  curriculum: {
+    moduleCount: number;
+    lessonCount: number;
+    totalEstimatedMinutes: number;
+    modules: PublicCourseDetailRecord['modules'];
+  };
+}

@@ -33,9 +33,24 @@ const card = {
   level: null,
 };
 
+const courseId = '77777777-7777-4777-8777-777777777777';
+
+const detail = {
+  ...card,
+  description: 'Full description',
+  learningObjectives: ['Objective'],
+  prerequisites: [],
+  curriculum: {
+    moduleCount: 1,
+    lessonCount: 1,
+    totalEstimatedMinutes: 20,
+    modules: [],
+  },
+};
+
 describe('CourseCatalogueController', () => {
   let app: INestApplication;
-  const coursesService = { listPublished: jest.fn() };
+  const coursesService = { listPublished: jest.fn(), getPublishedDetail: jest.fn() };
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
@@ -54,6 +69,7 @@ describe('CourseCatalogueController', () => {
 
   beforeEach(() => {
     coursesService.listPublished.mockReset();
+    coursesService.getPublishedDetail.mockReset();
   });
 
   it('returns the published catalogue with pagination metadata', async () => {
@@ -110,5 +126,34 @@ describe('CourseCatalogueController', () => {
 
     expect((response.body as EnvelopeBody).error?.code).toBe(ERROR_CODES.VALIDATION_ERROR);
     expect(coursesService.listPublished).not.toHaveBeenCalled();
+  });
+
+  it('returns the published course detail', async () => {
+    coursesService.getPublishedDetail.mockResolvedValue(detail);
+
+    const response = await request(app.getHttpServer())
+      .get(`/api/v1/courses/${courseId}`)
+      .expect(200);
+
+    const body = response.body as EnvelopeBody;
+
+    expect(body.success).toBe(true);
+    expect(body.data).toEqual(
+      expect.objectContaining({
+        id: courseId,
+        title: 'English essentials',
+        curriculum: expect.objectContaining({ moduleCount: 1, lessonCount: 1 }),
+      })
+    );
+    expect(coursesService.getPublishedDetail).toHaveBeenCalledWith(courseId);
+  });
+
+  it('rejects a malformed course id before the service runs', async () => {
+    const response = await request(app.getHttpServer())
+      .get('/api/v1/courses/not-a-uuid')
+      .expect(400);
+
+    expect((response.body as EnvelopeBody).error?.code).toBe(ERROR_CODES.VALIDATION_ERROR);
+    expect(coursesService.getPublishedDetail).not.toHaveBeenCalled();
   });
 });

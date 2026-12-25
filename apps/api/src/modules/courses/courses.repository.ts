@@ -7,8 +7,10 @@ import { PrismaService } from '../../prisma/prisma.service';
 import {
   COURSE_SELECT,
   PUBLIC_COURSE_CARD_SELECT,
+  PUBLIC_COURSE_DETAIL_SELECT,
   type CourseRecord,
   type PublicCourseCard,
+  type PublicCourseDetailRecord,
 } from './course.types';
 
 /** Catalogue filters accepted by the public course list (P4-01); every field is optional. */
@@ -143,6 +145,18 @@ export class CoursesRepository {
     return this.prisma.course.findUnique({
       where: { id },
       select: COURSE_SELECT,
+    });
+  }
+
+  /**
+   * Public detail read (P4-02). The status filter is part of the query, so unpublished courses are
+   * indistinguishable from missing ones; only published modules and lessons are included in the
+   * curriculum outline.
+   */
+  async findPublishedDetail(id: string): Promise<PublicCourseDetailRecord | null> {
+    return this.prisma.course.findFirst({
+      where: { id, status: 'PUBLISHED' },
+      select: PUBLIC_COURSE_DETAIL_SELECT,
     });
   }
 
