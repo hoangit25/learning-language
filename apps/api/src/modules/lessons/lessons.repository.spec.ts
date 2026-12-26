@@ -8,6 +8,7 @@ import { LessonsRepository } from './lessons.repository';
 interface PrismaMock {
   courseModule: { findUnique: jest.Mock };
   lesson: { findUnique: jest.Mock; create: jest.Mock; update: jest.Mock };
+  lessonVersion: { findUnique: jest.Mock };
 }
 
 const lesson = {
@@ -54,6 +55,7 @@ describe('LessonsRepository', () => {
         create: jest.fn().mockResolvedValue(lesson),
         update: jest.fn().mockResolvedValue(lesson),
       },
+      lessonVersion: { findUnique: jest.fn().mockResolvedValue(null) },
     };
     repository = new LessonsRepository(prisma as unknown as PrismaService);
   });
@@ -100,5 +102,43 @@ describe('LessonsRepository', () => {
 
     expect(error).toBeInstanceOf(AppException);
     expect((error as AppException).code).toBe(ERROR_CODES.RESOURCE_CONFLICT);
+  });
+
+  it('reads the learner lesson context with module and course', async () => {
+    await repository.findPublishedLessonContext('lesson-1');
+
+    const args = prisma.lesson.findUnique.mock.calls.at(-1)?.[0] as {
+      where: Record<string, unknown>;
+      select: Record<string, unknown>;
+    };
+
+    expect(args.where).toEqual({ id: 'lesson-1' });
+    expect(args.select).toEqual(
+      expect.objectContaining({
+        contentBlocks: true,
+        version: true,
+        isPublished: true,
+      })
+    );
+    expect(args.select).not.toHaveProperty('createdAt');
+  });
+
+  it('reads the snapshot of the requested lesson version', async () => {
+    const snapshot = {
+      version: 3,
+      title: 'Lesson 1',
+      summary: null,
+      contentBlocks: [],
+      estimatedMinutes: 10,
+      publishedAt: new Date('2026-12-24T09:00:00.000Z'),
+    };
+
+    prisma.lessonVersion.findUnique.mockResolvedValue(snapshot);
+
+    await expect(repository.findSnapshot('lesson-1', 3)).resolves.toEqual(snapshot);
+    expect(prisma.lessonVersion.findUnique).toHaveBeenCalledWith({
+      where: { lessonId_version: { lessonId: 'lesson-1', version: 3 } },
+      select: expect.objectContaining({ contentBlocks: true, publishedAt: true }),
+    });
   });
 });

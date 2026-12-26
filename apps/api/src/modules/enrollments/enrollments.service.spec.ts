@@ -29,6 +29,8 @@ describe('EnrollmentsService', () => {
   const findCourseTarget = jest.fn();
   const create = jest.fn();
   const listForUser = jest.fn();
+  const findForUser = jest.fn();
+  const markAccessed = jest.fn();
   let service: EnrollmentsService;
 
   beforeEach(() => {
@@ -37,11 +39,15 @@ describe('EnrollmentsService', () => {
       .mockResolvedValue({ id: courseId, status: 'PUBLISHED', isFree: true });
     create.mockReset().mockResolvedValue({ enrollment, created: true });
     listForUser.mockReset().mockResolvedValue({ items: [enrollment], total: 1 });
+    findForUser.mockReset().mockResolvedValue({ id: 'enrollment-1', status: 'ACTIVE' });
+    markAccessed.mockReset().mockResolvedValue(undefined);
 
     service = new EnrollmentsService({
       findCourseTarget,
       create,
       listForUser,
+      findForUser,
+      markAccessed,
     } as unknown as EnrollmentsRepository);
   });
 
@@ -110,5 +116,40 @@ describe('EnrollmentsService', () => {
 
     expect(paid.items[0].access).toBe('payment_required');
     expect(paid.pagination).toEqual({ page: 1, pageSize: 20, total: 3, totalPages: 1 });
+  });
+
+  it('grant lesson access only with a live enrollment in a free course', async () => {
+    await expect(
+      service.requireLessonAccess(userId, { id: courseId, isFree: true })
+    ).resolves.toEqual({ enrollmentId: 'enrollment-1', access: 'full' });
+    expect(findForUser).toHaveBeenCalledWith(userId, courseId);
+
+    await service.markLessonAccessed('enrollment-1');
+    expect(markAccessed).toHaveBeenCalledWith('enrollment-1', expect.any(Date));
+  });
+
+  it('refuses lesson access without an enrollment or after cancellation', async () => {
+    findForUser.mockResolvedValue(null);
+    let error = await service
+      .requireLessonAccess(userId, { id: courseId, isFree: true })
+      .catch((thrown: unknown) => thrown);
+
+    expect((error as AppException).code).toBe(ERROR_CODES.PERMISSION_DENIED);
+
+    findForUser.mockResolvedValue({ id: 'enrollment-1', status: 'CANCELLED' });
+    error = await service
+      .requireLessonAccess(userId, { id: courseId, isFree: true })
+      .catch((thrown: unknown) => thrown);
+
+    expect((error as AppException).code).toBe(ERROR_CODES.PERMISSION_DENIED);
+  });
+
+  it('keeps paid lesson content behind the paywall even when enrolled', async () => {
+    const error = await service
+      .requireLessonAccess(userId, { id: courseId, isFree: false })
+      .catch((thrown: unknown) => thrown);
+
+    expect((error as AppException).code).toBe(ERROR_CODES.PERMISSION_DENIED);
+    expect((error as AppException).message).toContain('trả phí');
   });
 });

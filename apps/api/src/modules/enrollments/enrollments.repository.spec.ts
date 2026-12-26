@@ -9,6 +9,7 @@ interface PrismaMock {
   enrollment: {
     findUnique: jest.Mock;
     create: jest.Mock;
+    update: jest.Mock;
     findMany: jest.Mock;
     count: jest.Mock;
   };
@@ -51,6 +52,7 @@ describe('EnrollmentsRepository', () => {
       enrollment: {
         findUnique: jest.fn().mockResolvedValue(null),
         create: jest.fn().mockResolvedValue(enrollment),
+        update: jest.fn().mockResolvedValue(enrollment),
         findMany: jest.fn().mockResolvedValue([enrollment]),
         count: jest.fn().mockResolvedValue(1),
       },
@@ -138,5 +140,16 @@ describe('EnrollmentsRepository', () => {
       take: 10,
     });
     expect(prisma.enrollment.count).toHaveBeenCalledWith({ where: { userId } });
+  });
+
+  it('stamps the last access time of an enrollment', async () => {
+    const accessedAt = new Date('2026-12-25T10:00:00.000Z');
+
+    await repository.markAccessed(enrollment.id, accessedAt);
+
+    expect(prisma.enrollment.update).toHaveBeenCalledWith({
+      where: { id: enrollment.id },
+      data: { lastAccessedAt: accessedAt },
+    });
   });
 });

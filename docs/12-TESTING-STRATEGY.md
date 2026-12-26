@@ -209,3 +209,23 @@ over HTTP:
 6. A malformed course id and unknown query parameters return `400 VALIDATION_ERROR`.
 
 The suite deletes enrollments, courses, the language and both accounts in `afterAll`.
+
+## 13. Lesson Player Suite (P4-04)
+
+`apps/api/test/lesson-player.e2e-spec.ts` creates a language (`xx-p404`) with a free PUBLISHED course (a published module,
+an unpublished module, a published lesson whose `version` is 2 with snapshots for versions 1 and 2, an unpublished lesson
+and a lesson inside the unpublished module) and a paid PUBLISHED course, then registers two learners over HTTP:
+
+1. Without a bearer token the endpoint answers `401 AUTHENTICATION_REQUIRED`.
+2. An authenticated learner who is not enrolled gets `403 PERMISSION_DENIED`, and so does a second learner who is
+   enrolled in nothing: one learner can never read another learner's course.
+3. After enrolling in the free course the payload reports `access: "full"`, `content.source: "snapshot"`,
+   `content.version: 2` and the blocks of snapshot 2 — the string from the live `content_blocks` column never appears, so
+   the served body is proven to come from the immutable snapshot (DEC-028).
+4. The same read stamps `last_accessed_at` on the enrollment row.
+5. Enrolling in the paid course still returns `403 PERMISSION_DENIED`; the paywall is enforced server-side until Phase 6.
+6. An unpublished lesson, a lesson inside an unpublished module and an unknown id all return the same
+   `404 RESOURCE_NOT_FOUND`, and a malformed id returns `400 VALIDATION_ERROR`.
+
+Cleanup order in `afterAll`: enrollments -> exercises -> lesson versions -> lessons -> modules -> courses -> language ->
+accounts.

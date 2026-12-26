@@ -197,6 +197,7 @@ is tracked as KI-07 because the API does not import that package yet.
 - `GET /api/v1/courses/:id` - read one published course with its curriculum outline (P4-02).
 - `POST /api/v1/courses/:courseId/enroll` - enroll the caller in a published course, idempotently (P4-03).
 - `GET /api/v1/me/enrollments` - list the caller's enrollments with the access they grant (P4-03).
+- `GET /api/v1/lessons/:id` - read a published lesson from its immutable snapshot for an enrolled learner (P4-04).
 
 #### POST /api/v1/auth/register
 
@@ -492,8 +493,8 @@ outline:
 ```
 
 Only published modules and published lessons appear in the outline, ordered by `displayOrder` then `title`. `authorId`,
-`status` and audit timestamps never leave the server; lesson bodies (`contentBlocks`) and exercise answers belong to the
-enrollment-gated player (P4-04).
+`status` and audit timestamps never leave the server; lesson bodies (`contentBlocks`) are served only by the
+enrollment-gated player (P4-04) and exercise answers only by the submission flow (P4-07).
 
 #### POST /api/v1/courses/:courseId/enroll
 
@@ -539,6 +540,62 @@ unpublished or unknown courses, `409 RESOURCE_CONFLICT` for an ARCHIVED course (
 Requires `Authorization: Bearer <access token>` and `course.read.published`. Returns the bearer's enrollments, newest
 first, paginated by DEC-014; each item is the enrollment record plus the same `access` value. The identity always comes
 from the access token, so one learner can never read another learner's list.
+
+#### GET /api/v1/lessons/:id
+
+Requires `Authorization: Bearer <access token>` and `course.read.published`. Returns one published lesson body to a
+learner who holds an enrollment that grants `full` access (DEC-029).
+
+Access rules, resolved on the server:
+
+- The lesson, its module and its course must all be published; the course must be `PUBLISHED` or `ARCHIVED` (DEC-024, an
+  archived course keeps serving learners who already enrolled). Unpublished lessons, lessons inside unpublished modules,
+  lessons of DRAFT/IN_REVIEW/APPROVED courses and unknown ids all collapse into the same `404 RESOURCE_NOT_FOUND`.
+- The caller needs an enrollment in the course that is not `CANCELLED`; paid courses stay locked with
+  `403 PERMISSION_DENIED` until Phase 6 verifies a subscription or payment. Both refusals share the same error code so a
+  client cannot probe enrollment state through error shapes.
+- Content is served from the immutable `lesson_versions` row matching `lesson.version` (DEC-028), so editing a published
+  lesson never changes what an enrolled learner reads. The `content.source` field is `snapshot`; it only reports `live`
+  for a legacy lesson that has no snapshot row yet.
+- Reading a lesson stamps `last_accessed_at` on the caller's enrollment.
+
+Response:
+
+```json
+{
+  "lesson": {
+    "id": "...",
+    "title": "Greetings",
+    "slug": "greetings",
+    "summary": "Say hello",
+    "estimatedMinutes": 12,
+    "displayOrder": 1,
+    "contentVersion": 1,
+    "version": 2
+  },
+  "content": {
+    "version": 2,
+    "source": "snapshot",
+    "publishedAt": "2026-12-24T09:00:00.000Z",
+    "blocks": [{ "type": "paragraph", "text": "Hello!" }]
+  },
+  "course": {
+    "id": "...",
+    "title": "English essentials",
+    "slug": "english-essentials",
+    "isFree": true,
+    "status": "PUBLISHED",
+    "language": { "id": "...", "code": "en", "name": "English" }
+  },
+  "module": { "id": "...", "title": "Basics" },
+  "access": "full"
+}
+```
+
+Exercise answers are never part of the payload; they belong to the submission flow (P4-07).
+
+Errors: `400 VALIDATION_ERROR` for a malformed id, `401 AUTHENTICATION_REQUIRED`, `403 PERMISSION_DENIED` when the caller
+is not enrolled or the course is paid, `404 RESOURCE_NOT_FOUND` for unpublished or unknown lessons.
 
 #### POST /api/v1/admin/courses
 
