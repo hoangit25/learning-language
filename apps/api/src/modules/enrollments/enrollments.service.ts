@@ -9,7 +9,7 @@ import {
 import type { PaginationQueryDto } from '../../common/pagination/pagination-query.dto';
 
 import { resolveCourseAccess } from './access-policy';
-import type { EnrollmentResult, MyEnrollment } from './enrollment.types';
+import type { CourseAccess, EnrollmentResult, MyEnrollment } from './enrollment.types';
 import { EnrollmentsRepository } from './enrollments.repository';
 
 @Injectable()
@@ -58,5 +58,40 @@ export class EnrollmentsService {
       query,
       total
     );
+  }
+
+  /**
+   * Resolves lesson access for the caller (P4-04, DEC-029): an enrollment in the course is required
+   * and paid courses stay locked until Phase 6 verifies an entitlement. Both refusals use the same
+   * `PERMISSION_DENIED` code so the client cannot probe enrollment state through error shapes.
+   */
+  async requireLessonAccess(
+    userId: string,
+    course: { id: string; isFree: boolean }
+  ): Promise<{ enrollmentId: string; access: CourseAccess }> {
+    const enrollment = await this.enrollments.findForUser(userId, course.id);
+
+    if (!enrollment || enrollment.status === 'CANCELLED') {
+      throw new AppException(
+        ERROR_CODES.PERMISSION_DENIED,
+        'Bạn cần ghi danh khóa học để mở bài học'
+      );
+    }
+
+    const access = resolveCourseAccess(course.isFree);
+
+    if (access === 'payment_required') {
+      throw new AppException(
+        ERROR_CODES.PERMISSION_DENIED,
+        'Khóa học trả phí cần thanh toán hoặc gói học để mở nội dung'
+      );
+    }
+
+    return { enrollmentId: enrollment.id, access };
+  }
+
+  /** Records that the learner opened lesson content; failures surface instead of being swallowed. */
+  async markLessonAccessed(enrollmentId: string): Promise<void> {
+    await this.enrollments.markAccessed(enrollmentId, new Date());
   }
 }

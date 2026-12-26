@@ -1,4 +1,5 @@
 import { AppException, ERROR_CODES } from '../../common/http/error-codes';
+import type { EnrollmentsService } from '../enrollments/enrollments.service';
 
 import { LessonsRepository } from './lessons.repository';
 import { LessonsService } from './lessons.service';
@@ -42,12 +43,18 @@ describe('LessonsService', () => {
     createLesson.mockReset().mockResolvedValue(lessonRecord);
     updateLesson.mockReset().mockResolvedValue(lessonRecord);
 
-    service = new LessonsService({
-      findModuleWithCourse,
-      findLessonWithCourse,
-      createLesson,
-      updateLesson,
-    } as unknown as LessonsRepository);
+    service = new LessonsService(
+      {
+        findModuleWithCourse,
+        findLessonWithCourse,
+        createLesson,
+        updateLesson,
+      } as unknown as LessonsRepository,
+      {
+        requireLessonAccess: jest.fn(),
+        markLessonAccessed: jest.fn(),
+      } as unknown as EnrollmentsService
+    );
   });
 
   it('creates a lesson with validated blocks and defaults', async () => {

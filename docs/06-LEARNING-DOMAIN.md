@@ -181,6 +181,21 @@ Approved by DEC-029 (resolves OD-PROD-02).
 - Archiving keeps existing enrollments usable (DEC-024) and does not delete enrollment history.
 - Recommendation/progress fields stay empty until progress tracking (P4-09) defines them.
 
+### 11.1 Lesson delivery (P4-04)
+
+The learner lesson player follows the same rules as enrollment and adds the snapshot rule (DEC-028):
+
+- A lesson is readable only when the lesson, its module and its course are published and the course is
+  `PUBLISHED` or `ARCHIVED`; every other case answers one `404` (no workflow state leaks).
+- The caller needs an enrollment that is not `CANCELLED`, and the access it grants must be `full`.
+  Paid courses answer `403` until Phase 6 verifies an entitlement; the same error code covers "not
+  enrolled", so the client cannot probe enrollment state.
+- Body content is read from the immutable `lesson_versions` snapshot of the lesson's current `version`;
+  editing a published lesson never rewrites what an enrolled learner sees.
+- Opening a lesson stamps `last_accessed_at` on the enrollment. It does **not** mark the lesson
+  complete: completion conditions remain open (section 12, P4-09).
+- Exercise answers are never included; they belong to the submission flow (P4-07).
+
 ## 12. Progress
 
 Progress must have explicit calculation rules.

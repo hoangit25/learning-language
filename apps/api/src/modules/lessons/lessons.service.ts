@@ -2,16 +2,21 @@ import { Injectable } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 
 import { AppException, ERROR_CODES } from '../../common/http/error-codes';
+import { EnrollmentsService } from '../enrollments/enrollments.service';
 
 import type { CreateLessonDto, UpdateLessonDto } from './dto/lesson.dto';
 import { validateLessonBlocks } from './lesson-blocks';
+import type { LessonPlayer } from './lesson-player.types';
 import type { LessonRecord } from './lesson.types';
 import { LessonsRepository } from './lessons.repository';
 
 /** Lesson authoring (P3-06) with the approved block format v1 (DEC-025). */
 @Injectable()
 export class LessonsService {
-  constructor(private readonly lessons: LessonsRepository) {}
+  constructor(
+    private readonly lessons: LessonsRepository,
+    private readonly enrollments: EnrollmentsService
+  ) {}
 
   async create(moduleId: string, input: CreateLessonDto): Promise<LessonRecord> {
     const courseModule = await this.lessons.findModuleWithCourse(moduleId);
@@ -78,5 +83,62 @@ export class LessonsService {
     }
 
     return blocks as unknown as Prisma.InputJsonValue;
+  }
+
+  /**
+   * Lesson player read (P4-04). Only published lessons of published (or archived, DEC-024) courses are
+   * visible; the caller must hold an enrollment that grants `full` access (DEC-029). Content prefers
+   * the immutable snapshot of the lesson version (DEC-028) and only falls back to the live row when a
+   * legacy lesson has no snapshot yet.
+   */
+  async getForLearner(lessonId: string, userId: string): Promise<LessonPlayer> {
+    const context = await this.lessons.findPublishedLessonContext(lessonId);
+
+    if (
+      !context ||
+      !context.isPublished ||
+      !context.module.isPublished ||
+      (context.module.course.status !== 'PUBLISHED' && context.module.course.status !== 'ARCHIVED')
+    ) {
+      throw new AppException(ERROR_CODES.RESOURCE_NOT_FOUND, 'Không tìm thấy bài học đã xuất bản');
+    }
+
+    const { enrollmentId, access } = await this.enrollments.requireLessonAccess(
+      userId,
+      context.module.course
+    );
+
+    const snapshot = await this.lessons.findSnapshot(context.id, context.version);
+
+    await this.enrollments.markLessonAccessed(enrollmentId);
+
+    return {
+      lesson: {
+        id: context.id,
+        title: context.title,
+        slug: context.slug,
+        summary: context.summary,
+        estimatedMinutes: context.estimatedMinutes,
+        displayOrder: context.displayOrder,
+        contentVersion: context.contentVersion,
+        version: context.version,
+      },
+      content: snapshot
+        ? {
+            version: snapshot.version,
+            source: 'snapshot',
+            publishedAt: snapshot.publishedAt,
+            blocks: snapshot.contentBlocks,
+          }
+        : {
+            version: context.version,
+            source: 'live',
+            publishedAt: context.module.course.publishedAt,
+            blocks: context.contentBlocks,
+          },
+      course: context.module.course,
+      module: { id: context.module.id, title: context.module.title },
+      access,
+    };
   }
 }

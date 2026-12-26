@@ -4,6 +4,12 @@ import { Prisma, type CourseStatus } from '@prisma/client';
 import { AppException, ERROR_CODES } from '../../common/http/error-codes';
 import { PrismaService } from '../../prisma/prisma.service';
 
+import {
+  LESSON_SNAPSHOT_SELECT,
+  PUBLISHED_LESSON_CONTEXT_SELECT,
+  type LessonSnapshotRecord,
+  type PublishedLessonContextRecord,
+} from './lesson-player.types';
 import { LESSON_SELECT, type LessonRecord } from './lesson.types';
 
 export interface ModuleWithCourse {
@@ -56,6 +62,22 @@ export class LessonsRepository {
     const { module, ...lesson } = row;
 
     return { lesson, courseStatus: module.course.status };
+  }
+
+  /** Learner-side lesson lookup (P4-04): lesson, module and course together. */
+  async findPublishedLessonContext(lessonId: string): Promise<PublishedLessonContextRecord | null> {
+    return this.prisma.lesson.findUnique({
+      where: { id: lessonId },
+      select: PUBLISHED_LESSON_CONTEXT_SELECT,
+    });
+  }
+
+  /** Reads the immutable snapshot for the lesson version the learner must see (DEC-028). */
+  async findSnapshot(lessonId: string, version: number): Promise<LessonSnapshotRecord | null> {
+    return this.prisma.lessonVersion.findUnique({
+      where: { lessonId_version: { lessonId, version } },
+      select: LESSON_SNAPSHOT_SELECT,
+    });
   }
 
   async createLesson(data: CreateLessonData): Promise<LessonRecord> {

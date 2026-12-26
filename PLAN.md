@@ -9,7 +9,7 @@ Current phase: Phase 4 — Student Learning
 
 Overall status: IN PROGRESS
 
-Current task: P4-04
+Current task: P4-05
 
 Only one task may be actively implemented at a time.
 
@@ -78,8 +78,12 @@ Status summary (2026-12-16):
   `POST /api/v1/courses/:courseId/enroll` is idempotent for PUBLISHED courses, reports
   `access: full | payment_required`, refuses ARCHIVED with 409 and hides other statuses behind 404;
   `GET /api/v1/me/enrollments` is scoped to the bearer (docs/12 section 12).
-- `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm build` are green across all six JS workspaces (API: 373
-  Jest tests; e2e 74 tests across 16 suites).
+- Phase 4: P4-04 DONE. `GET /api/v1/lessons/:id` serves a published lesson body to an enrolled learner whose access is
+  `full`, from the immutable `lesson_versions` snapshot of the lesson's current `version` (DEC-028); unpublished
+  content collapses into one 404, paid courses stay behind a server-side paywall (DEC-029), and the read stamps
+  `last_accessed_at` without completing the lesson (docs/06 section 11.1, docs/12 section 13).
+- `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm build` are green across all six JS workspaces (API: 387
+  Jest tests; e2e 81 tests across 17 suites).
 - Environment validation has exactly one schema (`packages/shared-config` -> compiled `dist/`); `apps/api` is a thin adapter (P1-11).
 - CI (`.github/workflows/ci.yml`) targets `master`, requires no secret, and is **verified on GitHub
   Actions** (run 50014681701, 2026-12-17: quality gates, unit + e2e tests, Python tests, audit and
@@ -173,7 +177,7 @@ Acceptance:
 - [x] P4-01 Public course catalogue. (`GET /api/v1/courses` public read of PUBLISHED courses only with language/level/category/isFree/q filters, `publishedAt` descending then `title`, DEC-014 pagination and a card projection without `authorId`, long description or workflow fields; unit + e2e verified)
 - [x] P4-02 Course detail. (Public `GET /api/v1/courses/:id` returns one PUBLISHED course with description, objectives, prerequisites, `version` and a published-only `curriculum` outline (moduleCount/lessonCount/totalEstimatedMinutes, `displayOrder` ordering); DRAFT/ARCHIVED/unknown ids collapse into one 404; projection omits `authorId`, `status`, audit timestamps, `contentBlocks` and answers; unit + e2e verified)
 - [x] P4-03 Enrollment and access rules. (DEC-029 / OD-PROD-02 closed: `enrollments` with `unique (user_id, course_id)`, `POST /api/v1/courses/:courseId/enroll` idempotent for PUBLISHED courses reporting `access: full | payment_required`, ARCHIVED refused with 409, unpublished/unknown collapse into 404, `GET /api/v1/me/enrollments` scoped to the bearer; unit + e2e verified)
-- [ ] P4-04 Lesson player.
+- [x] P4-04 Lesson player. (`GET /api/v1/lessons/:id` behind `AccessTokenGuard` + `course.read.published`: published lesson/module/course only (PUBLISHED or ARCHIVED course), enrollment required and access must be `full` (paid courses 403 until Phase 6), body served from the immutable `lesson_versions` snapshot (DEC-028) with the live row only as legacy fallback, `last_accessed_at` stamped; unit + e2e verified)
 - [ ] P4-05 Vocabulary learning.
 - [ ] P4-06 Grammar learning.
 - [ ] P4-07 Exercise submission.
@@ -3037,6 +3041,60 @@ Decisions required:
 
 Next task:
 - P4-04 Lesson player.
+
+### Session 44 — 2026-12-26
+
+Task:
+- P4-04 Lesson player (`feature/p4-04-lesson-player`; PR to `master`).
+- Status: DONE. Implements DEC-028 (snapshot delivery) and DEC-029 (enrollment access) on the read side.
+
+Implemented:
+- `GET /api/v1/lessons/:id` behind `AccessTokenGuard` + `PermissionsGuard` (`course.read.published`).
+  The lesson, its module and its course must be published and the course must be `PUBLISHED` or
+  `ARCHIVED` (DEC-024); every other case returns one `404` so workflow state never leaks.
+- Enrollment gate via `EnrollmentsService.requireLessonAccess`: an enrollment that is not `CANCELLED`
+  and grants `full`. Paid courses answer the same `403 PERMISSION_DENIED` as "not enrolled" until
+  Phase 6 verifies an entitlement, so a client cannot probe enrollment state.
+- Body content is read from the immutable `lesson_versions` row of the lesson's current `version`
+  (DEC-028) and reported as `content.source: "snapshot"`; the live `content_blocks` row is only a
+  fallback for a legacy lesson without snapshots. Exercise answers are never included.
+- The read stamps `last_accessed_at` on the enrollment; it deliberately does not mark the lesson
+  complete because completion rules belong to P4-09 (docs/06 section 12).
+
+Files created:
+- apps/api/src/modules/lessons/lesson-player.types.ts, lessons-player.controller.ts
+- apps/api/src/modules/lessons/lessons-player.service.spec.ts, lessons-player.controller.spec.ts
+- apps/api/test/lesson-player.e2e-spec.ts
+
+Files changed:
+- apps/api/src/modules/lessons/lessons.repository.ts (published lesson context + snapshot reads),
+  lessons.service.ts (`getForLearner`), lessons.module.ts (EnrollmentsModule import)
+- apps/api/src/modules/enrollments/enrollments.service.ts (`requireLessonAccess`, `markLessonAccessed`),
+  enrollments.repository.ts (`markAccessed`) and their specs
+- docs/04-API-SPECIFICATION.md, docs/06-LEARNING-DOMAIN.md, docs/12-TESTING-STRATEGY.md, PLAN.md
+
+Files deleted:
+- none
+
+Tests (Windows 11, Node 22.23.4, pnpm 9.0.0, Docker PostgreSQL 16 on 5433):
+- Unit: `pnpm --filter @polyglot/api run test` -> **70 suites / 387 tests passed** (was 68 / 373).
+- E2E: `pnpm test:e2e` -> **17 suites / 81 tests passed** (7 lesson-player + previously 74).
+- Root gates: `pnpm typecheck` 6/6, `pnpm lint` 6/6, `format:check:code` clean, API 387 + web 3 + admin 4
+  tests, `pnpm build` exit 0.
+- CI: see the pull request and `master` run recorded in the task PR.
+
+Issues:
+- KI-22 (Jest worker exit warning) is unchanged and still needs a `--detectOpenHandles` triage.
+- Snapshot fallback to the live row exists only for lessons published before DEC-028; every lesson
+  published from now on always has a snapshot.
+- Lesson completion, progress percentages and reattempt rules are still open (docs/06 section 12, P4-09).
+- KI-02 and F-01 remain unchanged; F-01 must be fixed before P5-05.
+
+Decisions required:
+- none.
+
+Next task:
+- P4-05 Vocabulary learning.
 
 ## 14. Session Update Template
 

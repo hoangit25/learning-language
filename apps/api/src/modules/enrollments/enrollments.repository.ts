@@ -78,4 +78,12 @@ export class EnrollmentsRepository {
 
     return { items, total };
   }
+
+  /** Records that the learner opened the course content (P4-04). */
+  async markAccessed(enrollmentId: string, accessedAt: Date): Promise<void> {
+    await this.prisma.enrollment.update({
+      where: { id: enrollmentId },
+      data: { lastAccessedAt: accessedAt },
+    });
+  }
 }
