@@ -11,5 +11,6 @@ import { GrammarService } from './grammar.service';
   imports: [PrismaModule, AuthorizationModule],
   controllers: [GrammarController],
   providers: [GrammarRepository, GrammarService],
+  exports: [GrammarRepository],
 })
 export class GrammarModule {}

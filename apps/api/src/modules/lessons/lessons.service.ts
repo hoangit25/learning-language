@@ -3,12 +3,14 @@ import type { Prisma } from '@prisma/client';
 
 import { AppException, ERROR_CODES } from '../../common/http/error-codes';
 import { EnrollmentsService } from '../enrollments/enrollments.service';
+import { GrammarRepository } from '../grammar/grammar.repository';
 import { VocabularyRepository } from '../vocabulary/vocabulary.repository';
 
 import type { CreateLessonDto, UpdateLessonDto } from './dto/lesson.dto';
 import { validateLessonBlocks } from './lesson-blocks';
 import type {
   CourseAccess,
+  LessonGrammarList,
   LessonPlayer,
   LessonVocabularyList,
   PublishedLessonContextRecord,
@@ -22,7 +24,8 @@ export class LessonsService {
   constructor(
     private readonly lessons: LessonsRepository,
     private readonly enrollments: EnrollmentsService,
-    private readonly vocabulary: VocabularyRepository
+    private readonly vocabulary: VocabularyRepository,
+    private readonly grammar: GrammarRepository
   ) {}
 
   async create(moduleId: string, input: CreateLessonDto): Promise<LessonRecord> {
@@ -170,7 +173,40 @@ export class LessonsService {
   }
 
   /**
-   * Shared learner gate for every lesson resource (P4-04, P4-05): published lesson/module/course,
+   * Grammar study list of a published lesson (P4-06). It reuses the lesson-player access gate; grammar
+   * rows are served live (inactive points filtered out) exactly like vocabulary and exercises, because
+   * DEC-028 snapshots the lesson body only.
+   */
+  async listGrammarForLearner(lessonId: string, userId: string): Promise<LessonGrammarList> {
+    const { context, enrollmentId, access } = await this.resolveLearnerAccess(lessonId, userId);
+
+    const links = await this.grammar.findActiveGrammarForLesson(context.id);
+
+    await this.enrollments.markLessonAccessed(enrollmentId);
+
+    return {
+      lesson: {
+        id: context.id,
+        title: context.title,
+        slug: context.slug,
+        version: context.version,
+      },
+      course: {
+        id: context.module.course.id,
+        title: context.module.course.title,
+        slug: context.module.course.slug,
+        status: context.module.course.status,
+        language: context.module.course.language,
+      },
+      module: { id: context.module.id, title: context.module.title },
+      access,
+      count: links.length,
+      items: links.map((link) => ({ displayOrder: link.displayOrder, ...link.grammarPoint })),
+    };
+  }
+
+  /**
+   * Shared learner gate for every lesson resource (P4-04, P4-05, P4-06): published lesson/module/course,
    * course `PUBLISHED` or `ARCHIVED`, and an enrollment that grants `full` (DEC-029).
    */
   private async resolveLearnerAccess(

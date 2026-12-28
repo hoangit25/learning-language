@@ -1,6 +1,7 @@
 import type { CourseStatus, Prisma } from '@prisma/client';
 
 import type { CourseAccess } from '../enrollments/enrollment.types';
+import type { LearnerGrammarRecord } from '../grammar/grammar.types';
 import type { LearnerVocabularyRecord } from '../vocabulary/vocabulary.types';
 
 export type { CourseAccess };
@@ -106,4 +107,25 @@ export interface LessonVocabularyList {
   access: CourseAccess;
   count: number;
   items: LearnerVocabularyItem[];
+}
+
+/** One grammar point of the lesson study list (P4-06). */
+export interface LearnerGrammarItem extends LearnerGrammarRecord {
+  displayOrder: number;
+}
+
+/** Grammar study list of a published lesson (P4-06); same context shape as the vocabulary list. */
+export interface LessonGrammarList {
+  lesson: { id: string; title: string; slug: string; version: number };
+  course: {
+    id: string;
+    title: string;
+    slug: string;
+    status: CourseStatus;
+    language: { id: string; code: string; name: string };
+  };
+  module: { id: string; title: string };
+  access: CourseAccess;
+  count: number;
+  items: LearnerGrammarItem[];
 }

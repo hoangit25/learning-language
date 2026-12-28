@@ -557,3 +557,28 @@ Rules:
   require a new decision.
 
 
+## 22. Lesson Grammar (P4-06)
+
+`lesson_grammar`
+
+| Column | Type | Notes |
+|---|---|---|
+| id | uuid | PK, `gen_random_uuid()` |
+| lesson_id | uuid | FK `lessons(id)` RESTRICT |
+| grammar_point_id | uuid | FK `grammar_points(id)` RESTRICT |
+| display_order | integer | default 0, CHECK `>= 0`, order of the study list |
+| created_at / updated_at | timestamptz(6) | UTC |
+
+Constraints and indexes:
+- `unique (lesson_id, grammar_point_id)` - one link per lesson and grammar point, repeats return `409`.
+- `index (lesson_id, display_order)` for the study list, `index (grammar_point_id)` for reverse lookups.
+- Foreign keys RESTRICT so a link blocks hard deletion of lessons and grammar points.
+
+Rules:
+- A link is authoring data: it may be created or removed only while the parent course is `DRAFT`
+  (DEC-024), the same freeze that modules, lessons, exercises and vocabulary follow.
+- The grammar point must be active and belong to the language of the course.
+- The learner study list reads the **live** `grammar_points` row (inactive points are filtered out),
+  like exercises and vocabulary; DEC-028 snapshots the lesson body only.
+
+
