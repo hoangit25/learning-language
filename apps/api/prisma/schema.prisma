@@ -334,9 +334,10 @@ model Lesson {
   createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  module    CourseModule    @relation(fields: [moduleId], references: [id], onDelete: Restrict)
+  module    CourseModule      @relation(fields: [moduleId], references: [id], onDelete: Restrict)
   exercises Exercise[]
   versions  LessonVersion[]
+  vocabulary LessonVocabulary[]
 
   @@unique([moduleId, slug])
   @@index([moduleId, displayOrder])
@@ -361,6 +362,7 @@ model Vocabulary {
 
   language     Language                @relation(fields: [languageId], references: [id], onDelete: Restrict)
   translations VocabularyTranslation[]
+  lessons      LessonVocabulary[]
 
   @@unique([languageId, term])
   @@index([languageId, isActive])
@@ -383,6 +385,26 @@ model VocabularyTranslation {
   @@unique([vocabularyId, languageCode])
   @@index([vocabularyId])
   @@map("vocabulary_translations")
+}
+
+/// Vocabulary attached to a lesson (P4-05). Links are editable only while the parent course is
+/// DRAFT (DEC-024) and the learner study list serves the live vocabulary row, exactly like
+/// exercises: only the lesson body is covered by the DEC-028 publication snapshot.
+model LessonVocabulary {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  lessonId     String   @map("lesson_id") @db.Uuid
+  vocabularyId String   @map("vocabulary_id") @db.Uuid
+  displayOrder Int      @default(0) @map("display_order")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  lesson     Lesson     @relation(fields: [lessonId], references: [id], onDelete: Restrict)
+  vocabulary Vocabulary @relation(fields: [vocabularyId], references: [id], onDelete: Restrict)
+
+  @@unique([lessonId, vocabularyId])
+  @@index([lessonId, displayOrder])
+  @@index([vocabularyId])
+  @@map("lesson_vocabulary")
 }
 
 /// Grammar point for one language (P3-08), optionally tied to a proficiency level.

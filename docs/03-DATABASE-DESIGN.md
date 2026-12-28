@@ -531,3 +531,29 @@ Rules:
 - Access is derived, not stored: `full` for free courses and `payment_required` for paid courses until
   Phase 6 grants an entitlement (DEC-029).
 
+## 21. Lesson Vocabulary (P4-05)
+
+`lesson_vocabulary`
+
+| Column | Type | Notes |
+|---|---|---|
+| id | uuid | PK, `gen_random_uuid()` |
+| lesson_id | uuid | FK `lessons(id)` RESTRICT |
+| vocabulary_id | uuid | FK `vocabulary(id)` RESTRICT |
+| display_order | integer | default 0, CHECK `>= 0`, order of the study list |
+| created_at / updated_at | timestamptz(6) | UTC |
+
+Constraints and indexes:
+- `unique (lesson_id, vocabulary_id)` - one link per lesson and entry, repeats return `409`.
+- `index (lesson_id, display_order)` for the study list, `index (vocabulary_id)` for reverse lookups.
+- Foreign keys RESTRICT so a link blocks hard deletion of lessons and vocabulary rows.
+
+Rules:
+- A link is authoring data: it may be created or removed only while the parent course is `DRAFT`
+  (DEC-024), the same freeze that modules, lessons and exercises follow.
+- The entry must be active and belong to the language of the course.
+- The learner study list reads the **live** `vocabulary` row (inactive entries are filtered out),
+  like exercises; DEC-028 snapshots the lesson body only. Freezing vocabulary per publication would
+  require a new decision.
+
+

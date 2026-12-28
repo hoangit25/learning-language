@@ -11,5 +11,6 @@ import { VocabularyService } from './vocabulary.service';
   imports: [PrismaModule, AuthorizationModule],
   controllers: [VocabularyController],
   providers: [VocabularyRepository, VocabularyService],
+  exports: [VocabularyRepository],
 })
 export class VocabularyModule {}

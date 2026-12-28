@@ -7,12 +7,13 @@ import { CurrentUserId } from '../auth/current-user-id.decorator';
 import { PermissionsGuard } from '../authorization/permissions.guard';
 import { RequirePermissions } from '../authorization/require-permissions.decorator';
 
-import type { LessonPlayer } from './lesson-player.types';
+import type { LessonPlayer, LessonVocabularyList } from './lesson-player.types';
 import { LessonsService } from './lessons.service';
 
 /**
- * Learner lesson player (P4-04). Content is served from the immutable published snapshot and only to
- * an enrolled learner whose access is `full` (DEC-029); the guarded authoring surface is `admin`.
+ * Learner lesson player (P4-04) and vocabulary study list (P4-05). Content is served from the
+ * immutable published snapshot and only to an enrolled learner whose access is `full` (DEC-029); the
+ * guarded authoring surface is under `admin`.
  */
 @ApiTags('lessons')
 @ApiBearerAuth()
@@ -29,5 +30,15 @@ export class LessonsPlayerController {
     @Param('id', new ParseUUIDPipe()) id: string
   ): Promise<LessonPlayer> {
     return this.lessonsService.getForLearner(id, userId);
+  }
+
+  @Get(':id/vocabulary')
+  @RequirePermissions(CONSTANTS.PERMISSIONS.COURSE_READ_PUBLISHED)
+  @ApiOperation({ summary: 'Read the vocabulary study list of a published lesson' })
+  getVocabulary(
+    @CurrentUserId() userId: string,
+    @Param('id', new ParseUUIDPipe()) id: string
+  ): Promise<LessonVocabularyList> {
+    return this.lessonsService.listVocabularyForLearner(id, userId);
   }
 }

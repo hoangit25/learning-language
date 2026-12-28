@@ -18,6 +18,7 @@ interface EnvelopeBody {
 
 const languageId = '11111111-1111-4111-8111-111111111111';
 const vocabularyId = '99999999-9999-4999-8999-999999999999';
+const lessonId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 
 const entry = {
   id: vocabularyId,
@@ -28,7 +29,12 @@ const entry = {
 
 describe('VocabularyController', () => {
   let app: INestApplication;
-  const vocabularyService = { create: jest.fn(), update: jest.fn() };
+  const vocabularyService = {
+    create: jest.fn(),
+    update: jest.fn(),
+    attachToLesson: jest.fn(),
+    detachFromLesson: jest.fn(),
+  };
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
@@ -60,6 +66,8 @@ describe('VocabularyController', () => {
   beforeEach(() => {
     vocabularyService.create.mockReset();
     vocabularyService.update.mockReset();
+    vocabularyService.attachToLesson.mockReset();
+    vocabularyService.detachFromLesson.mockReset();
   });
 
   it('creates an entry and normalises term and language codes', async () => {
@@ -157,6 +165,86 @@ describe('VocabularyController', () => {
     response = await request(app.getHttpServer())
       .patch(`/api/v1/admin/vocabulary/${vocabularyId}`)
       .send({ difficulty: 3 })
+      .expect(404);
+
+    expect((response.body as EnvelopeBody).error?.code).toBe(ERROR_CODES.RESOURCE_NOT_FOUND);
+  });
+
+  it('attaches a vocabulary entry to a lesson', async () => {
+    vocabularyService.attachToLesson.mockResolvedValue({
+      id: 'link-1',
+      lessonId,
+      vocabularyId,
+      displayOrder: 0,
+    });
+
+    const response = await request(app.getHttpServer())
+      .post(`/api/v1/admin/lessons/${lessonId}/vocabulary`)
+      .send({ vocabularyId, displayOrder: 0 })
+      .expect(201);
+
+    expect((response.body as EnvelopeBody).data).toEqual(
+      expect.objectContaining({ lessonId, vocabularyId })
+    );
+    expect(vocabularyService.attachToLesson).toHaveBeenCalledWith(lessonId, {
+      vocabularyId,
+      displayOrder: 0,
+    });
+  });
+
+  it('validates the attach payload before the service runs', async () => {
+    await request(app.getHttpServer())
+      .post(`/api/v1/admin/lessons/${lessonId}/vocabulary`)
+      .send({ vocabularyId: 'not-a-uuid' })
+      .expect(400);
+
+    await request(app.getHttpServer())
+      .post(`/api/v1/admin/lessons/${lessonId}/vocabulary`)
+      .send({ vocabularyId, displayOrder: -1 })
+      .expect(400);
+
+    await request(app.getHttpServer())
+      .post(`/api/v1/admin/lessons/${lessonId}/vocabulary`)
+      .send({ vocabularyId, lessonId })
+      .expect(400);
+
+    await request(app.getHttpServer())
+      .post('/api/v1/admin/lessons/not-a-uuid/vocabulary')
+      .send({ vocabularyId })
+      .expect(400);
+
+    expect(vocabularyService.attachToLesson).not.toHaveBeenCalled();
+  });
+
+  it('maps duplicate and frozen-course attach conflicts', async () => {
+    vocabularyService.attachToLesson.mockRejectedValue(
+      new AppException(ERROR_CODES.RESOURCE_CONFLICT, 'Từ vựng đã được gắn vào bài học này')
+    );
+
+    const response = await request(app.getHttpServer())
+      .post(`/api/v1/admin/lessons/${lessonId}/vocabulary`)
+      .send({ vocabularyId })
+      .expect(409);
+
+    expect((response.body as EnvelopeBody).error?.code).toBe(ERROR_CODES.RESOURCE_CONFLICT);
+  });
+
+  it('detaches an attachment and maps a missing link', async () => {
+    vocabularyService.detachFromLesson.mockResolvedValue({ removed: true });
+
+    let response = await request(app.getHttpServer())
+      .delete(`/api/v1/admin/lessons/${lessonId}/vocabulary/${vocabularyId}`)
+      .expect(200);
+
+    expect((response.body as EnvelopeBody).data).toEqual({ removed: true });
+    expect(vocabularyService.detachFromLesson).toHaveBeenCalledWith(lessonId, vocabularyId);
+
+    vocabularyService.detachFromLesson.mockRejectedValue(
+      new AppException(ERROR_CODES.RESOURCE_NOT_FOUND, 'Từ vựng chưa được gắn vào bài học này')
+    );
+
+    response = await request(app.getHttpServer())
+      .delete(`/api/v1/admin/lessons/${lessonId}/vocabulary/${vocabularyId}`)
       .expect(404);
 
     expect((response.body as EnvelopeBody).error?.code).toBe(ERROR_CODES.RESOURCE_NOT_FOUND);
