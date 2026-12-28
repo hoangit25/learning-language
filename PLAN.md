@@ -3219,8 +3219,10 @@ Tests (Windows 11, Node 22.23.4, pnpm 9.0.0, Docker PostgreSQL 16 on 5433):
 - `pnpm test:e2e` with `TEST_DATABASE_URL` on 5433 -> **19 suites / 97 tests passed** (8
   lesson-grammar tests on top of the previous 89); the global setup applied
   `20261228090000_lesson_grammar` with `prisma migrate deploy`.
-- Root `pnpm test`, `pnpm build` and `pnpm format:check:code` -> re-run before the commit; CI result is
-  recorded by the follow-up evidence commit.
+- Root `pnpm test` -> exit 0 (API 429 + web/admin Vitest suites); `pnpm build` -> exit 0;
+  `pnpm format:check:code` -> clean.
+- CI: pull request #25 -> 5/5 jobs success (run 52293954598). The `master` run is recorded by the
+  follow-up evidence commit.
 
 Issues:
 - Grammar edits stay live for enrolled learners (DEC-028 snapshots the lesson body only), the same
