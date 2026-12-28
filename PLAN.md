@@ -3221,8 +3221,8 @@ Tests (Windows 11, Node 22.23.4, pnpm 9.0.0, Docker PostgreSQL 16 on 5433):
   `20261228090000_lesson_grammar` with `prisma migrate deploy`.
 - Root `pnpm test` -> exit 0 (API 429 + web/admin Vitest suites); `pnpm build` -> exit 0;
   `pnpm format:check:code` -> clean.
-- CI: pull request #25 -> 5/5 jobs success (run 52293954598). The `master` run is recorded by the
-  follow-up evidence commit.
+- CI: pull request #25 -> 5/5 jobs success (run 52293954598) and `master` after squash-merge
+  (`96cdf85`) -> 5/5 jobs success (run 52294883512).
 
 Issues:
 - Grammar edits stay live for enrolled learners (DEC-028 snapshots the lesson body only), the same
