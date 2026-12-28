@@ -18,6 +18,7 @@ interface EnvelopeBody {
 
 const languageId = '11111111-1111-4111-8111-111111111111';
 const grammarId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+const lessonId = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 
 const grammar = {
   id: grammarId,
@@ -28,7 +29,12 @@ const grammar = {
 
 describe('GrammarController', () => {
   let app: INestApplication;
-  const grammarService = { create: jest.fn(), update: jest.fn() };
+  const grammarService = {
+    create: jest.fn(),
+    update: jest.fn(),
+    attachToLesson: jest.fn(),
+    detachFromLesson: jest.fn(),
+  };
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
@@ -60,6 +66,8 @@ describe('GrammarController', () => {
   beforeEach(() => {
     grammarService.create.mockReset();
     grammarService.update.mockReset();
+    grammarService.attachToLesson.mockReset();
+    grammarService.detachFromLesson.mockReset();
   });
 
   it('creates a grammar point with trimmed fields', async () => {
@@ -152,6 +160,89 @@ describe('GrammarController', () => {
     response = await request(app.getHttpServer())
       .patch(`/api/v1/admin/grammar/${grammarId}`)
       .send({ title: 'Renamed' })
+      .expect(404);
+
+    expect((response.body as EnvelopeBody).error?.code).toBe(ERROR_CODES.RESOURCE_NOT_FOUND);
+  });
+
+  it('attaches a grammar point to a lesson', async () => {
+    grammarService.attachToLesson.mockResolvedValue({
+      id: 'link-1',
+      lessonId,
+      grammarPointId: grammarId,
+      displayOrder: 0,
+    });
+
+    const response = await request(app.getHttpServer())
+      .post(`/api/v1/admin/lessons/${lessonId}/grammar`)
+      .send({ grammarPointId: grammarId, displayOrder: 0 })
+      .expect(201);
+
+    expect((response.body as EnvelopeBody).data).toEqual(
+      expect.objectContaining({ lessonId, grammarPointId: grammarId })
+    );
+    expect(grammarService.attachToLesson).toHaveBeenCalledWith(lessonId, {
+      grammarPointId: grammarId,
+      displayOrder: 0,
+    });
+  });
+
+  it('validates the attach payload before the service runs', async () => {
+    await request(app.getHttpServer())
+      .post(`/api/v1/admin/lessons/${lessonId}/grammar`)
+      .send({ grammarPointId: 'not-a-uuid' })
+      .expect(400);
+
+    await request(app.getHttpServer())
+      .post(`/api/v1/admin/lessons/${lessonId}/grammar`)
+      .send({ grammarPointId: grammarId, displayOrder: -1 })
+      .expect(400);
+
+    await request(app.getHttpServer())
+      .post(`/api/v1/admin/lessons/${lessonId}/grammar`)
+      .send({ grammarPointId: grammarId, lessonId })
+      .expect(400);
+
+    await request(app.getHttpServer())
+      .post('/api/v1/admin/lessons/not-a-uuid/grammar')
+      .send({ grammarPointId: grammarId })
+      .expect(400);
+
+    expect(grammarService.attachToLesson).not.toHaveBeenCalled();
+  });
+
+  it('maps duplicate and frozen-course attach conflicts', async () => {
+    grammarService.attachToLesson.mockRejectedValue(
+      new AppException(ERROR_CODES.RESOURCE_CONFLICT, 'Điểm ngữ pháp đã được gắn vào bài học này')
+    );
+
+    const response = await request(app.getHttpServer())
+      .post(`/api/v1/admin/lessons/${lessonId}/grammar`)
+      .send({ grammarPointId: grammarId })
+      .expect(409);
+
+    expect((response.body as EnvelopeBody).error?.code).toBe(ERROR_CODES.RESOURCE_CONFLICT);
+  });
+
+  it('detaches an attachment and maps a missing link', async () => {
+    grammarService.detachFromLesson.mockResolvedValue({ removed: true });
+
+    let response = await request(app.getHttpServer())
+      .delete(`/api/v1/admin/lessons/${lessonId}/grammar/${grammarId}`)
+      .expect(200);
+
+    expect((response.body as EnvelopeBody).data).toEqual({ removed: true });
+    expect(grammarService.detachFromLesson).toHaveBeenCalledWith(lessonId, grammarId);
+
+    grammarService.detachFromLesson.mockRejectedValue(
+      new AppException(
+        ERROR_CODES.RESOURCE_NOT_FOUND,
+        'Điểm ngữ pháp chưa được gắn vào bài học này'
+      )
+    );
+
+    response = await request(app.getHttpServer())
+      .delete(`/api/v1/admin/lessons/${lessonId}/grammar/${grammarId}`)
       .expect(404);
 
     expect((response.body as EnvelopeBody).error?.code).toBe(ERROR_CODES.RESOURCE_NOT_FOUND);

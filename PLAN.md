@@ -9,7 +9,7 @@ Current phase: Phase 4 — Student Learning
 
 Overall status: IN PROGRESS
 
-Current task: P4-06
+Current task: P4-07
 
 Only one task may be actively implemented at a time.
 
@@ -86,6 +86,10 @@ Status summary (2026-12-16):
   the DRAFT freeze (DEC-024) and validate language/activeness; `GET /api/v1/lessons/:id/vocabulary` reuses the
   lesson-player access gate and serves the ordered, active-only study list with translations (docs/03 section 21,
   docs/06 section 7.1, docs/12 section 14).
+- Phase 4: P4-06 DONE. `lesson_grammar` mirrors the vocabulary model for grammar points with the same DRAFT freeze and
+  language/activeness rules; `GET /api/v1/lessons/:id/grammar` serves the ordered, active-only grammar list with
+  explanation, structure, examples and exceptions behind the shared learner gate (docs/03 section 22, docs/06
+  section 8.1, docs/12 section 15).
 - `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm build` are green across all six JS workspaces (API: 387
   Jest tests; e2e 81 tests across 17 suites).
 - Environment validation has exactly one schema (`packages/shared-config` -> compiled `dist/`); `apps/api` is a thin adapter (P1-11).
@@ -183,7 +187,7 @@ Acceptance:
 - [x] P4-03 Enrollment and access rules. (DEC-029 / OD-PROD-02 closed: `enrollments` with `unique (user_id, course_id)`, `POST /api/v1/courses/:courseId/enroll` idempotent for PUBLISHED courses reporting `access: full | payment_required`, ARCHIVED refused with 409, unpublished/unknown collapse into 404, `GET /api/v1/me/enrollments` scoped to the bearer; unit + e2e verified)
 - [x] P4-04 Lesson player. (`GET /api/v1/lessons/:id` behind `AccessTokenGuard` + `course.read.published`: published lesson/module/course only (PUBLISHED or ARCHIVED course), enrollment required and access must be `full` (paid courses 403 until Phase 6), body served from the immutable `lesson_versions` snapshot (DEC-028) with the live row only as legacy fallback, `last_accessed_at` stamped; unit + e2e verified)
 - [x] P4-05 Vocabulary learning. (`lesson_vocabulary` link table + migration with display_order CHECK; guarded `POST /api/v1/admin/lessons/:lessonId/vocabulary` and `DELETE .../:vocabularyId` with the DRAFT freeze (DEC-024), language/activeness validation, implicit append order and 409 on duplicates; `GET /api/v1/lessons/:id/vocabulary` behind the lesson-player gate serving the ordered active-only study list with translations; unit + e2e verified)
-- [ ] P4-06 Grammar learning.
+- [x] P4-06 Grammar learning. (`lesson_grammar` link table + migration with display_order CHECK; guarded `POST /api/v1/admin/lessons/:lessonId/grammar` and `DELETE .../:grammarPointId` with the DRAFT freeze (DEC-024), language/activeness validation, implicit append order and 409 on duplicates; `GET /api/v1/lessons/:id/grammar` behind the shared learner gate serving the ordered active-only grammar list with explanation/structure/examples/exceptions; unit + e2e verified)
 - [ ] P4-07 Exercise submission.
 - [ ] P4-08 Assessment and attempts.
 - [ ] P4-09 Progress tracking.
@@ -3168,6 +3172,70 @@ Decisions required:
 
 Next task:
 - P4-06 Grammar learning.
+
+### Session 46 — 2026-12-28
+
+Task:
+- P4-06 Grammar learning (`feature/p4-06-grammar-learning`, pull request into `master`).
+- Status: DONE. Mirrors the P4-05 study-list model for grammar points.
+
+Implemented:
+- `lesson_grammar` (unique `lesson_id`+`grammar_point_id`, `display_order` CHECK `>= 0`, two indexes,
+  RESTRICT foreign keys) with hand-written migration `20261228090000_lesson_grammar` applied by
+  `prisma migrate deploy` in the e2e global setup.
+- `GrammarRepository` gained the lesson context, grammar target, last link order, attach, detach and
+  learner list reads (`findActiveGrammarForLesson` filters `is_active`, orders by `display_order` then
+  `title`).
+- `POST /api/v1/admin/lessons/:lessonId/grammar` (`content.update`) validates the lesson, the DRAFT
+  freeze (DEC-024), point existence, activeness and course language, appends after the last link when
+  `displayOrder` is omitted and maps duplicates to `409`.
+- `DELETE /api/v1/admin/lessons/:lessonId/grammar/:grammarPointId` (`content.update`) removes the link,
+  answers `404` when it never existed and `409` once the course is frozen. The controller moved to
+  `@Controller('admin')` with explicit `grammar`/`lessons` segments so both surfaces coexist.
+- `GET /api/v1/lessons/:id/grammar` reuses the extracted `resolveLearnerAccess` gate of the lesson
+  player, stamps `last_accessed_at` and returns lesson/course/module context, `access`, `count` and the
+  grammar items (title, explanation, structure, examples, exceptions).
+
+Files created:
+- apps/api/prisma/migrations/20261228090000_lesson_grammar/migration.sql
+- apps/api/src/modules/grammar/dto/lesson-grammar.dto.ts
+- apps/api/test/lesson-grammar.e2e-spec.ts
+
+Files changed:
+- apps/api/prisma/schema.prisma (`LessonGrammar` + relations on `Lesson`/`GrammarPoint`)
+- apps/api/src/modules/grammar/{grammar.types.ts,grammar.repository.ts,grammar.service.ts,
+  grammar.controller.ts,grammar.module.ts} and their three specs
+- apps/api/src/modules/lessons/{lessons.service.ts,lessons-player.controller.ts,lesson-player.types.ts,
+  lessons.module.ts,lessons.service.spec.ts,lessons-player.service.spec.ts,
+  lessons-player.controller.spec.ts}
+- docs/03-DATABASE-DESIGN.md, docs/04-API-SPECIFICATION.md, docs/06-LEARNING-DOMAIN.md,
+  docs/12-TESTING-STRATEGY.md, PLAN.md
+
+Tests (Windows 11, Node 22.23.4, pnpm 9.0.0, Docker PostgreSQL 16 on 5433):
+- `prisma format` / `prisma generate` -> schema formatted, Prisma Client 5.22.0 regenerated.
+- `pnpm --filter @polyglot/api run typecheck` -> exit 0 (covers `test/**`).
+- `pnpm --filter @polyglot/api run lint` -> exit 0.
+- `pnpm --filter @polyglot/api run test` -> **70 suites / 429 tests passed** (was 70 / 408).
+- `pnpm test:e2e` with `TEST_DATABASE_URL` on 5433 -> **19 suites / 97 tests passed** (8
+  lesson-grammar tests on top of the previous 89); the global setup applied
+  `20261228090000_lesson_grammar` with `prisma migrate deploy`.
+- Root `pnpm test` -> exit 0 (API 429 + web/admin Vitest suites); `pnpm build` -> exit 0;
+  `pnpm format:check:code` -> clean.
+- CI: pull request #25 -> 5/5 jobs success (run 52293954598). The `master` run is recorded by the
+  follow-up evidence commit.
+
+Issues:
+- Grammar edits stay live for enrolled learners (DEC-028 snapshots the lesson body only), the same
+  limitation documented for vocabulary and exercises.
+- `is_active` has no admin toggle, so the e2e suite exercises the filter by inserting a link to an
+  inactive row directly.
+- KI-22 (Jest worker exit warning), KI-02 and F-01 are unchanged.
+
+Decisions required:
+- none.
+
+Next task:
+- P4-07 Exercise submission.
 
 ## 14. Session Update Template
 

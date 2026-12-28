@@ -334,10 +334,11 @@ model Lesson {
   createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  module    CourseModule      @relation(fields: [moduleId], references: [id], onDelete: Restrict)
-  exercises Exercise[]
-  versions  LessonVersion[]
+  module     CourseModule       @relation(fields: [moduleId], references: [id], onDelete: Restrict)
+  exercises  Exercise[]
+  versions   LessonVersion[]
   vocabulary LessonVocabulary[]
+  grammar    LessonGrammar[]
 
   @@unique([moduleId, slug])
   @@index([moduleId, displayOrder])
@@ -424,11 +425,31 @@ model GrammarPoint {
 
   language Language          @relation(fields: [languageId], references: [id], onDelete: Restrict)
   level    ProficiencyLevel? @relation(fields: [levelId], references: [id], onDelete: Restrict)
+  lessons  LessonGrammar[]
 
   @@unique([languageId, title])
   @@index([languageId, isActive, displayOrder])
   @@index([levelId])
   @@map("grammar_points")
+}
+
+/// Grammar point attached to a lesson (P4-06). Links follow the same DRAFT-only freeze as modules,
+/// lessons, exercises and vocabulary (DEC-024) and the learner list serves the live grammar row.
+model LessonGrammar {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  lessonId       String   @map("lesson_id") @db.Uuid
+  grammarPointId String   @map("grammar_point_id") @db.Uuid
+  displayOrder   Int      @default(0) @map("display_order")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  lesson       Lesson       @relation(fields: [lessonId], references: [id], onDelete: Restrict)
+  grammarPoint GrammarPoint @relation(fields: [grammarPointId], references: [id], onDelete: Restrict)
+
+  @@unique([lessonId, grammarPointId])
+  @@index([lessonId, displayOrder])
+  @@index([grammarPointId])
+  @@map("lesson_grammar")
 }
 
 /// MVP exercise types (DEC-026). Media and subjective types are deferred.

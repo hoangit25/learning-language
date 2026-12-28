@@ -55,9 +55,38 @@ const vocabularyList = {
   ],
 };
 
+const grammarList = {
+  lesson: { id: lessonId, title: 'Lesson one', slug: 'lesson-one', version: 2 },
+  course: {
+    id: 'course-1',
+    title: 'English essentials',
+    slug: 'english-essentials',
+    status: 'PUBLISHED',
+    language: { id: 'language-1', code: 'en', name: 'English' },
+  },
+  module: { id: 'module-1', title: 'Module one' },
+  access: 'full',
+  count: 1,
+  items: [
+    {
+      displayOrder: 0,
+      id: 'grammar-1',
+      title: 'Present simple',
+      explanation: 'Thì hiện tại đơn',
+      structure: 'S + V(s/es)',
+      examples: ['She works'],
+      exceptions: null,
+    },
+  ],
+};
+
 describe('LessonsPlayerController', () => {
   let app: INestApplication;
-  const lessonsService = { getForLearner: jest.fn(), listVocabularyForLearner: jest.fn() };
+  const lessonsService = {
+    getForLearner: jest.fn(),
+    listVocabularyForLearner: jest.fn(),
+    listGrammarForLearner: jest.fn(),
+  };
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
@@ -99,6 +128,7 @@ describe('LessonsPlayerController', () => {
   beforeEach(() => {
     lessonsService.getForLearner.mockReset().mockResolvedValue(player);
     lessonsService.listVocabularyForLearner.mockReset().mockResolvedValue(vocabularyList);
+    lessonsService.listGrammarForLearner.mockReset().mockResolvedValue(grammarList);
   });
 
   it('returns the lesson for the bearer identity', async () => {
@@ -160,5 +190,34 @@ describe('LessonsPlayerController', () => {
 
     expect((response.body as EnvelopeBody).error?.code).toBe(ERROR_CODES.VALIDATION_ERROR);
     expect(lessonsService.listVocabularyForLearner).not.toHaveBeenCalled();
+  });
+
+  it('serves the grammar study list for the bearer identity', async () => {
+    const response = await request(app.getHttpServer())
+      .get(`/api/v1/lessons/${lessonId}/grammar`)
+      .set('x-test-user', 'learner-1')
+      .expect(200);
+
+    const body = response.body as EnvelopeBody;
+
+    expect(body.success).toBe(true);
+    expect(body.data).toEqual(expect.objectContaining({ count: 1, access: 'full' }));
+    expect(lessonsService.listGrammarForLearner).toHaveBeenCalledWith(lessonId, 'learner-1');
+  });
+
+  it('guards the grammar list with authentication and id validation', async () => {
+    let response = await request(app.getHttpServer())
+      .get(`/api/v1/lessons/${lessonId}/grammar`)
+      .expect(401);
+
+    expect((response.body as EnvelopeBody).error?.code).toBe(ERROR_CODES.AUTHENTICATION_REQUIRED);
+
+    response = await request(app.getHttpServer())
+      .get('/api/v1/lessons/not-a-uuid/grammar')
+      .set('x-test-user', 'learner-1')
+      .expect(400);
+
+    expect((response.body as EnvelopeBody).error?.code).toBe(ERROR_CODES.VALIDATION_ERROR);
+    expect(lessonsService.listGrammarForLearner).not.toHaveBeenCalled();
   });
 });

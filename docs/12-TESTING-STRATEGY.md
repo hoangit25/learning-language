@@ -245,3 +245,21 @@ accounts.
 
 The suite builds its own language (`xx-p405`), vocabulary rows, course, module, lesson, reviewer and
 admin accounts, then deletes them in `afterAll` in dependency order.
+
+## 15. Lesson Grammar Suite (P4-06)
+
+`apps/api/test/lesson-grammar.e2e-spec.ts` mirrors the vocabulary suite for grammar points:
+
+- Authoring: a `CONTENT_EDITOR` attaches points to a DRAFT lesson (implicit append order and an explicit
+  order), receives `409` for a duplicate link, `400` for an inactive point or one from another language,
+  `404` for unknown lessons or points and `409` once the course is no longer DRAFT; a `STUDENT`
+  receives `403` and an anonymous call `401`.
+- Delivery: `GET /api/v1/lessons/:id/grammar` answers `404` before publication, `403` before enrollment
+  and `403` for a second learner, then returns the entries in lesson order with explanation, structure,
+  examples and exceptions, reports `count`/`access` and stamps `last_accessed_at`.
+- An inactive point linked directly in the database is filtered out, and an unpublished lesson returns
+  the same `404` (a malformed id returns `400`).
+
+The suite builds its own language (`xx-p406`), grammar points, course, module, lesson, reviewer and admin
+accounts, then deletes them in `afterAll` in dependency order.
+

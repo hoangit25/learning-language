@@ -201,6 +201,9 @@ is tracked as KI-07 because the API does not import that package yet.
 - `GET /api/v1/lessons/:id/vocabulary` - read the vocabulary study list of a published lesson (P4-05).
 - `POST /api/v1/admin/lessons/:lessonId/vocabulary` - attach a vocabulary entry to a DRAFT course lesson (P4-05).
 - `DELETE /api/v1/admin/lessons/:lessonId/vocabulary/:vocabularyId` - detach a vocabulary entry from a DRAFT course lesson (P4-05).
+- `GET /api/v1/lessons/:id/grammar` - read the grammar study list of a published lesson (P4-06).
+- `POST /api/v1/admin/lessons/:lessonId/grammar` - attach a grammar point to a DRAFT course lesson (P4-06).
+- `DELETE /api/v1/admin/lessons/:lessonId/grammar/:grammarPointId` - detach a grammar point from a DRAFT course lesson (P4-06).
 
 #### POST /api/v1/auth/register
 
@@ -670,6 +673,72 @@ Errors: `400 VALIDATION_ERROR` with `details[]`, `401 AUTHENTICATION_REQUIRED`, 
 Success is `201` with the link record (`id`, `lessonId`, `vocabularyId`, `displayOrder`, `createdAt`, `vocabulary`).
 
 #### DELETE /api/v1/admin/lessons/:lessonId/vocabulary/:vocabularyId
+
+Requires the `content.update` permission. Removes the link from a **DRAFT** course lesson; other statuses return `409`
+(DEC-024). Detaching a pair that was never linked returns `404 RESOURCE_NOT_FOUND`. Success is `200` with
+`{ "removed": true }`.
+
+#### GET /api/v1/lessons/:id/grammar
+
+Requires `Authorization: Bearer <access token>` and `course.read.published`. Returns the grammar study list of a
+published lesson (P4-06) to a learner who holds an enrollment that grants `full` access.
+
+Access rules are identical to the lesson body and the vocabulary list: the lesson, its module and its course must be
+published (course `PUBLISHED` or `ARCHIVED`), unpublished or unknown lessons collapse into one `404`, and a missing
+enrollment or a paid course answers `403 PERMISSION_DENIED`. The read stamps `last_accessed_at`.
+
+Content rules: only active grammar points are listed, ordering is the lesson order (`display_order`) then the title, each
+item carries `title`, `explanation`, `structure`, `examples` and `exceptions`, and the rows are live (like exercises and
+vocabulary) because DEC-028 snapshots the lesson body only.
+
+Response:
+
+```json
+{
+  "lesson": { "id": "...", "title": "Greetings", "slug": "greetings", "version": 1 },
+  "course": {
+    "id": "...",
+    "title": "English essentials",
+    "slug": "english-essentials",
+    "status": "PUBLISHED",
+    "language": { "id": "...", "code": "en", "name": "English" }
+  },
+  "module": { "id": "...", "title": "Basics" },
+  "access": "full",
+  "count": 1,
+  "items": [
+    {
+      "displayOrder": 0,
+      "id": "...",
+      "title": "Present simple",
+      "explanation": "Thì hiện tại đơn diễn tả thói quen",
+      "structure": "S + V(s/es)",
+      "examples": ["She works every day"],
+      "exceptions": null
+    }
+  ]
+}
+```
+
+Errors: `400 VALIDATION_ERROR` for a malformed id, `401 AUTHENTICATION_REQUIRED`, `403 PERMISSION_DENIED` when the caller
+is not enrolled or the course is paid, `404 RESOURCE_NOT_FOUND` for unpublished or unknown lessons.
+
+#### POST /api/v1/admin/lessons/:lessonId/grammar
+
+Requires `Authorization: Bearer <access token>` and the `content.update` permission. Attaches an existing grammar point to
+a lesson of a **DRAFT** course.
+
+Body: `grammarPointId` and optional `displayOrder` (integer `>= 0`); when omitted the point is appended after the lesson's
+last grammar link.
+
+Rules: the lesson must exist; the parent course must be `DRAFT` (any other status returns `409`, DEC-024); the point must
+exist, be active and belong to the language of the course. A repeated pair returns `409 RESOURCE_CONFLICT`.
+
+Errors: `400 VALIDATION_ERROR` with `details[]`, `401 AUTHENTICATION_REQUIRED`, `403 PERMISSION_DENIED`,
+`404 RESOURCE_NOT_FOUND` for unknown lessons or points, `409 RESOURCE_CONFLICT` for a duplicate link or a frozen course.
+Success is `201` with the link record (`id`, `lessonId`, `grammarPointId`, `displayOrder`, `createdAt`, `grammarPoint`).
+
+#### DELETE /api/v1/admin/lessons/:lessonId/grammar/:grammarPointId
 
 Requires the `content.update` permission. Removes the link from a **DRAFT** course lesson; other statuses return `409`
 (DEC-024). Detaching a pair that was never linked returns `404 RESOURCE_NOT_FOUND`. Success is `200` with

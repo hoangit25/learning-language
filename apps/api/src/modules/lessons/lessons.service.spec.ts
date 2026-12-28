@@ -1,5 +1,6 @@
 import { AppException, ERROR_CODES } from '../../common/http/error-codes';
 import type { EnrollmentsService } from '../enrollments/enrollments.service';
+import type { GrammarRepository } from '../grammar/grammar.repository';
 import type { VocabularyRepository } from '../vocabulary/vocabulary.repository';
 
 import { LessonsRepository } from './lessons.repository';
@@ -55,7 +56,8 @@ describe('LessonsService', () => {
         requireLessonAccess: jest.fn(),
         markLessonAccessed: jest.fn(),
       } as unknown as EnrollmentsService,
-      {} as unknown as VocabularyRepository
+      {} as unknown as VocabularyRepository,
+      {} as unknown as GrammarRepository
     );
   });
 

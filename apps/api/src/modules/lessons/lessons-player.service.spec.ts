@@ -1,5 +1,6 @@
 import { AppException, ERROR_CODES } from '../../common/http/error-codes';
 import type { EnrollmentsService } from '../enrollments/enrollments.service';
+import type { GrammarRepository } from '../grammar/grammar.repository';
 import type { VocabularyRepository } from '../vocabulary/vocabulary.repository';
 
 import { LessonsRepository } from './lessons.repository';
@@ -44,6 +45,7 @@ describe('LessonsService lesson player (P4-04)', () => {
   const findPublishedLessonContext = jest.fn();
   const findSnapshot = jest.fn();
   const findActiveForLesson = jest.fn();
+  const findActiveGrammarForLesson = jest.fn();
   const requireLessonAccess = jest.fn();
   const markLessonAccessed = jest.fn();
   let service: LessonsService;
@@ -52,6 +54,7 @@ describe('LessonsService lesson player (P4-04)', () => {
     findPublishedLessonContext.mockReset().mockResolvedValue(context());
     findSnapshot.mockReset().mockResolvedValue(null);
     findActiveForLesson.mockReset().mockResolvedValue([]);
+    findActiveGrammarForLesson.mockReset().mockResolvedValue([]);
     requireLessonAccess
       .mockReset()
       .mockResolvedValue({ enrollmentId: 'enrollment-1', access: 'full' });
@@ -60,7 +63,8 @@ describe('LessonsService lesson player (P4-04)', () => {
     service = new LessonsService(
       { findPublishedLessonContext, findSnapshot } as unknown as LessonsRepository,
       { requireLessonAccess, markLessonAccessed } as unknown as EnrollmentsService,
-      { findActiveForLesson } as unknown as VocabularyRepository
+      { findActiveForLesson } as unknown as VocabularyRepository,
+      { findActiveGrammarForLesson } as unknown as GrammarRepository
     );
   });
 
@@ -254,6 +258,61 @@ describe('LessonsService lesson player (P4-04)', () => {
 
     expect((error as AppException).code).toBe(ERROR_CODES.PERMISSION_DENIED);
     expect(findActiveForLesson).not.toHaveBeenCalled();
+    expect(markLessonAccessed).not.toHaveBeenCalled();
+  });
+
+  it('serves the grammar study list with the lesson order and the granted access', async () => {
+    findActiveGrammarForLesson.mockResolvedValue([
+      {
+        displayOrder: 0,
+        grammarPoint: {
+          id: 'grammar-1',
+          title: 'Present simple',
+          explanation: 'Thì hiện tại đơn',
+          structure: 'S + V(s/es)',
+          examples: ['She works'],
+          exceptions: null,
+        },
+      },
+      {
+        displayOrder: 3,
+        grammarPoint: {
+          id: 'grammar-2',
+          title: 'Articles',
+          explanation: 'Mạo từ',
+          structure: null,
+          examples: [],
+          exceptions: 'Không dùng với danh từ không đếm được',
+        },
+      },
+    ]);
+
+    const result = await service.listGrammarForLearner(lessonId, userId);
+
+    expect(findActiveGrammarForLesson).toHaveBeenCalledWith(lessonId);
+    expect(requireLessonAccess).toHaveBeenCalledWith(
+      userId,
+      expect.objectContaining({ id: courseId, isFree: true })
+    );
+    expect(markLessonAccessed).toHaveBeenCalledWith('enrollment-1');
+    expect(result.count).toBe(2);
+    expect(result.access).toBe('full');
+    expect(result.items.map((item) => [item.displayOrder, item.title])).toEqual([
+      [0, 'Present simple'],
+      [3, 'Articles'],
+    ]);
+    expect(result.items[1]?.exceptions).toContain('không đếm được');
+  });
+
+  it('keeps the grammar list behind the same 404 gate as the lesson body', async () => {
+    findPublishedLessonContext.mockResolvedValue(null);
+
+    const error = await service
+      .listGrammarForLearner(lessonId, userId)
+      .catch((thrown: unknown) => thrown);
+
+    expect((error as AppException).code).toBe(ERROR_CODES.RESOURCE_NOT_FOUND);
+    expect(findActiveGrammarForLesson).not.toHaveBeenCalled();
     expect(markLessonAccessed).not.toHaveBeenCalled();
   });
 });

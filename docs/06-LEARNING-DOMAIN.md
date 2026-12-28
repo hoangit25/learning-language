@@ -147,6 +147,20 @@ A grammar record may include:
 - Common mistakes.
 - Related exercises.
 
+### 8.1 Lesson grammar (P4-06)
+
+A lesson exposes an ordered grammar list made of `lesson_grammar` links (docs/03 section 22):
+
+- A link can be created or removed only while the course is `DRAFT` (DEC-024); the point must be active
+  and belong to the language of the course.
+- The learner list is gated by the same rules as the lesson body (section 11.1) and is ordered by the
+  link `display_order` then the title.
+- Inactive points are hidden, and the list serves the live `grammar_points` row, exactly like
+  vocabulary and exercises (DEC-028 snapshots the lesson body only).
+- Common-mistake authoring exists on the grammar point itself; per-lesson notes are not part of the
+  initial scope.
+
+
 ## 9. Exercises
 
 Initial exercise types to evaluate:
