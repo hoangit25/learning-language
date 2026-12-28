@@ -1,6 +1,7 @@
 import type { CourseStatus, Prisma } from '@prisma/client';
 
 import type { CourseAccess } from '../enrollments/enrollment.types';
+import type { LearnerVocabularyRecord } from '../vocabulary/vocabulary.types';
 
 export type { CourseAccess };
 
@@ -81,4 +82,28 @@ export interface LessonPlayer {
   };
   module: { id: string; title: string };
   access: CourseAccess;
+}
+
+/** One vocabulary entry of the lesson study list (P4-05). */
+export interface LearnerVocabularyItem extends LearnerVocabularyRecord {
+  displayOrder: number;
+}
+
+/**
+ * Vocabulary study list of a published lesson (P4-05). It carries the same course/module context and
+ * access value as the lesson body so the client can render both from one shape.
+ */
+export interface LessonVocabularyList {
+  lesson: { id: string; title: string; slug: string; version: number };
+  course: {
+    id: string;
+    title: string;
+    slug: string;
+    status: CourseStatus;
+    language: { id: string; code: string; name: string };
+  };
+  module: { id: string; title: string };
+  access: CourseAccess;
+  count: number;
+  items: LearnerVocabularyItem[];
 }

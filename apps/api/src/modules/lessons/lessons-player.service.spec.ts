@@ -1,5 +1,6 @@
 import { AppException, ERROR_CODES } from '../../common/http/error-codes';
 import type { EnrollmentsService } from '../enrollments/enrollments.service';
+import type { VocabularyRepository } from '../vocabulary/vocabulary.repository';
 
 import { LessonsRepository } from './lessons.repository';
 import { LessonsService } from './lessons.service';
@@ -42,6 +43,7 @@ function context(overrides: Record<string, unknown> = {}) {
 describe('LessonsService lesson player (P4-04)', () => {
   const findPublishedLessonContext = jest.fn();
   const findSnapshot = jest.fn();
+  const findActiveForLesson = jest.fn();
   const requireLessonAccess = jest.fn();
   const markLessonAccessed = jest.fn();
   let service: LessonsService;
@@ -49,6 +51,7 @@ describe('LessonsService lesson player (P4-04)', () => {
   beforeEach(() => {
     findPublishedLessonContext.mockReset().mockResolvedValue(context());
     findSnapshot.mockReset().mockResolvedValue(null);
+    findActiveForLesson.mockReset().mockResolvedValue([]);
     requireLessonAccess
       .mockReset()
       .mockResolvedValue({ enrollmentId: 'enrollment-1', access: 'full' });
@@ -56,7 +59,8 @@ describe('LessonsService lesson player (P4-04)', () => {
 
     service = new LessonsService(
       { findPublishedLessonContext, findSnapshot } as unknown as LessonsRepository,
-      { requireLessonAccess, markLessonAccessed } as unknown as EnrollmentsService
+      { requireLessonAccess, markLessonAccessed } as unknown as EnrollmentsService,
+      { findActiveForLesson } as unknown as VocabularyRepository
     );
   });
 
@@ -166,6 +170,90 @@ describe('LessonsService lesson player (P4-04)', () => {
 
     expect((error as AppException).code).toBe(ERROR_CODES.PERMISSION_DENIED);
     expect(findSnapshot).not.toHaveBeenCalled();
+    expect(markLessonAccessed).not.toHaveBeenCalled();
+  });
+
+  it('serves the vocabulary study list with the lesson order and the granted access', async () => {
+    findActiveForLesson.mockResolvedValue([
+      {
+        displayOrder: 0,
+        vocabulary: {
+          id: 'vocabulary-1',
+          term: 'hello',
+          reading: 'həˈləʊ',
+          partOfSpeech: 'interjection',
+          definition: 'A greeting',
+          examples: ['Hello there!'],
+          difficulty: 1,
+          tags: ['greeting'],
+          translations: [{ languageCode: 'vi', translation: 'xin chào', notes: null }],
+        },
+      },
+      {
+        displayOrder: 2,
+        vocabulary: {
+          id: 'vocabulary-2',
+          term: 'bye',
+          reading: null,
+          partOfSpeech: null,
+          definition: 'A farewell',
+          examples: [],
+          difficulty: 2,
+          tags: [],
+          translations: [],
+        },
+      },
+    ]);
+
+    const result = await service.listVocabularyForLearner(lessonId, userId);
+
+    expect(findActiveForLesson).toHaveBeenCalledWith(lessonId);
+    expect(requireLessonAccess).toHaveBeenCalledWith(
+      userId,
+      expect.objectContaining({ id: courseId, isFree: true })
+    );
+    expect(markLessonAccessed).toHaveBeenCalledWith('enrollment-1');
+    expect(result.count).toBe(2);
+    expect(result.access).toBe('full');
+    expect(result.lesson).toEqual({
+      id: lessonId,
+      title: 'Lesson one',
+      slug: 'lesson-one',
+      version: 3,
+    });
+    expect(result.course).toEqual(
+      expect.objectContaining({ id: courseId, status: 'PUBLISHED', slug: 'english-essentials' })
+    );
+    expect(result.items.map((item) => [item.displayOrder, item.term])).toEqual([
+      [0, 'hello'],
+      [2, 'bye'],
+    ]);
+    expect(result.items[0]?.translations).toEqual([
+      { languageCode: 'vi', translation: 'xin chào', notes: null },
+    ]);
+  });
+
+  it('keeps the vocabulary list behind the same 404 and 403 gates as the lesson body', async () => {
+    findPublishedLessonContext.mockResolvedValue(context({ isPublished: false }));
+
+    let error = await service
+      .listVocabularyForLearner(lessonId, userId)
+      .catch((thrown: unknown) => thrown);
+
+    expect((error as AppException).code).toBe(ERROR_CODES.RESOURCE_NOT_FOUND);
+    expect(findActiveForLesson).not.toHaveBeenCalled();
+
+    findPublishedLessonContext.mockResolvedValue(context());
+    requireLessonAccess.mockRejectedValue(
+      new AppException(ERROR_CODES.PERMISSION_DENIED, 'Khóa học trả phí cần thanh toán')
+    );
+
+    error = await service
+      .listVocabularyForLearner(lessonId, userId)
+      .catch((thrown: unknown) => thrown);
+
+    expect((error as AppException).code).toBe(ERROR_CODES.PERMISSION_DENIED);
+    expect(findActiveForLesson).not.toHaveBeenCalled();
     expect(markLessonAccessed).not.toHaveBeenCalled();
   });
 });

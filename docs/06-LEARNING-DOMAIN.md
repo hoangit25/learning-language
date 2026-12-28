@@ -121,6 +121,21 @@ A vocabulary record may include:
 
 Do not assume every language uses the same writing or pronunciation fields.
 
+### 7.1 Lesson vocabulary (P4-05)
+
+A lesson exposes an ordered study list made of `lesson_vocabulary` links (docs/03 section 21):
+
+- A link can be created or removed only while the course is `DRAFT` (DEC-024); the entry must be active
+  and belong to the language of the course.
+- The learner list is gated by the same rules as the lesson body (section 11.1): published lesson,
+  module and course, plus an enrollment that grants `full` (DEC-029).
+- Inactive entries are hidden, and the list is ordered by the link `display_order` then the term.
+- The list serves the live vocabulary row, like exercises. DEC-028 snapshots the lesson body only, so
+  an edit to an entry changes the list for learners who already started the lesson; freezing it per
+  publication would need a new decision.
+- Spaced repetition and per-learner review scheduling are not part of the initial scope.
+
+
 ## 8. Grammar
 
 A grammar record may include:

@@ -3,10 +3,16 @@ import type { Prisma } from '@prisma/client';
 
 import { AppException, ERROR_CODES } from '../../common/http/error-codes';
 import { EnrollmentsService } from '../enrollments/enrollments.service';
+import { VocabularyRepository } from '../vocabulary/vocabulary.repository';
 
 import type { CreateLessonDto, UpdateLessonDto } from './dto/lesson.dto';
 import { validateLessonBlocks } from './lesson-blocks';
-import type { LessonPlayer } from './lesson-player.types';
+import type {
+  CourseAccess,
+  LessonPlayer,
+  LessonVocabularyList,
+  PublishedLessonContextRecord,
+} from './lesson-player.types';
 import type { LessonRecord } from './lesson.types';
 import { LessonsRepository } from './lessons.repository';
 
@@ -15,7 +21,8 @@ import { LessonsRepository } from './lessons.repository';
 export class LessonsService {
   constructor(
     private readonly lessons: LessonsRepository,
-    private readonly enrollments: EnrollmentsService
+    private readonly enrollments: EnrollmentsService,
+    private readonly vocabulary: VocabularyRepository
   ) {}
 
   async create(moduleId: string, input: CreateLessonDto): Promise<LessonRecord> {
@@ -92,21 +99,7 @@ export class LessonsService {
    * legacy lesson has no snapshot yet.
    */
   async getForLearner(lessonId: string, userId: string): Promise<LessonPlayer> {
-    const context = await this.lessons.findPublishedLessonContext(lessonId);
-
-    if (
-      !context ||
-      !context.isPublished ||
-      !context.module.isPublished ||
-      (context.module.course.status !== 'PUBLISHED' && context.module.course.status !== 'ARCHIVED')
-    ) {
-      throw new AppException(ERROR_CODES.RESOURCE_NOT_FOUND, 'Không tìm thấy bài học đã xuất bản');
-    }
-
-    const { enrollmentId, access } = await this.enrollments.requireLessonAccess(
-      userId,
-      context.module.course
-    );
+    const { context, enrollmentId, access } = await this.resolveLearnerAccess(lessonId, userId);
 
     const snapshot = await this.lessons.findSnapshot(context.id, context.version);
 
@@ -140,5 +133,70 @@ export class LessonsService {
       module: { id: context.module.id, title: context.module.title },
       access,
     };
+  }
+
+  /**
+   * Vocabulary study list of a published lesson (P4-05). It reuses the lesson-player access gate, so
+   * enrollment, ARCHIVED and paid-course rules stay identical. Vocabulary rows are served live
+   * (inactive entries are filtered out) exactly like exercises; DEC-028 snapshots the lesson body
+   * only, which docs/06 records as a known limitation.
+   */
+  async listVocabularyForLearner(lessonId: string, userId: string): Promise<LessonVocabularyList> {
+    const { context, enrollmentId, access } = await this.resolveLearnerAccess(lessonId, userId);
+
+    const links = await this.vocabulary.findActiveForLesson(context.id);
+
+    await this.enrollments.markLessonAccessed(enrollmentId);
+
+    return {
+      lesson: {
+        id: context.id,
+        title: context.title,
+        slug: context.slug,
+        version: context.version,
+      },
+      course: {
+        id: context.module.course.id,
+        title: context.module.course.title,
+        slug: context.module.course.slug,
+        status: context.module.course.status,
+        language: context.module.course.language,
+      },
+      module: { id: context.module.id, title: context.module.title },
+      access,
+      count: links.length,
+      items: links.map((link) => ({ displayOrder: link.displayOrder, ...link.vocabulary })),
+    };
+  }
+
+  /**
+   * Shared learner gate for every lesson resource (P4-04, P4-05): published lesson/module/course,
+   * course `PUBLISHED` or `ARCHIVED`, and an enrollment that grants `full` (DEC-029).
+   */
+  private async resolveLearnerAccess(
+    lessonId: string,
+    userId: string
+  ): Promise<{
+    context: PublishedLessonContextRecord;
+    enrollmentId: string;
+    access: CourseAccess;
+  }> {
+    const context = await this.lessons.findPublishedLessonContext(lessonId);
+
+    if (
+      !context ||
+      !context.isPublished ||
+      !context.module.isPublished ||
+      (context.module.course.status !== 'PUBLISHED' && context.module.course.status !== 'ARCHIVED')
+    ) {
+      throw new AppException(ERROR_CODES.RESOURCE_NOT_FOUND, 'Không tìm thấy bài học đã xuất bản');
+    }
+
+    const { enrollmentId, access } = await this.enrollments.requireLessonAccess(
+      userId,
+      context.module.course
+    );
+
+    return { context, enrollmentId, access };
   }
 }

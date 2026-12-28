@@ -198,6 +198,9 @@ is tracked as KI-07 because the API does not import that package yet.
 - `POST /api/v1/courses/:courseId/enroll` - enroll the caller in a published course, idempotently (P4-03).
 - `GET /api/v1/me/enrollments` - list the caller's enrollments with the access they grant (P4-03).
 - `GET /api/v1/lessons/:id` - read a published lesson from its immutable snapshot for an enrolled learner (P4-04).
+- `GET /api/v1/lessons/:id/vocabulary` - read the vocabulary study list of a published lesson (P4-05).
+- `POST /api/v1/admin/lessons/:lessonId/vocabulary` - attach a vocabulary entry to a DRAFT course lesson (P4-05).
+- `DELETE /api/v1/admin/lessons/:lessonId/vocabulary/:vocabularyId` - detach a vocabulary entry from a DRAFT course lesson (P4-05).
 
 #### POST /api/v1/auth/register
 
@@ -596,6 +599,81 @@ Exercise answers are never part of the payload; they belong to the submission fl
 
 Errors: `400 VALIDATION_ERROR` for a malformed id, `401 AUTHENTICATION_REQUIRED`, `403 PERMISSION_DENIED` when the caller
 is not enrolled or the course is paid, `404 RESOURCE_NOT_FOUND` for unpublished or unknown lessons.
+
+#### GET /api/v1/lessons/:id/vocabulary
+
+Requires `Authorization: Bearer <access token>` and `course.read.published`. Returns the vocabulary study list of a
+published lesson (P4-05) to a learner who holds an enrollment that grants `full` access.
+
+Access rules are identical to the lesson body: the lesson, its module and its course must be published (course
+`PUBLISHED` or `ARCHIVED`), unpublished or unknown lessons collapse into one `404`, and a missing enrollment or a paid
+course answers `403 PERMISSION_DENIED`. The read also stamps `last_accessed_at` on the enrollment.
+
+Content rules:
+
+- Only active vocabulary entries are listed (`vocabulary.is_active = true`); an entry the reviewer deactivated simply
+  disappears from the list.
+- Ordering is the lesson order (`display_order`) then the term.
+- Each item carries the study fields (term, reading, part of speech, definition, examples, difficulty, tags) plus every
+  translation; translations never include authoring metadata.
+- Vocabulary is read live, exactly like exercises: DEC-028 snapshots the lesson body only, so editing an entry updates
+  the study list for enrolled learners who already started the lesson.
+
+Response:
+
+```json
+{
+  "lesson": { "id": "...", "title": "Greetings", "slug": "greetings", "version": 2 },
+  "course": {
+    "id": "...",
+    "title": "English essentials",
+    "slug": "english-essentials",
+    "status": "PUBLISHED",
+    "language": { "id": "...", "code": "en", "name": "English" }
+  },
+  "module": { "id": "...", "title": "Basics" },
+  "access": "full",
+  "count": 1,
+  "items": [
+    {
+      "displayOrder": 0,
+      "id": "...",
+      "term": "hello",
+      "reading": "həˈləʊ",
+      "partOfSpeech": "interjection",
+      "definition": "A greeting",
+      "examples": ["Hello there!"],
+      "difficulty": 1,
+      "tags": ["greeting"],
+      "translations": [{ "languageCode": "vi", "translation": "xin chào", "notes": null }]
+    }
+  ]
+}
+```
+
+Errors: `400 VALIDATION_ERROR` for a malformed id, `401 AUTHENTICATION_REQUIRED`, `403 PERMISSION_DENIED` when the caller
+is not enrolled or the course is paid, `404 RESOURCE_NOT_FOUND` for unpublished or unknown lessons.
+
+#### POST /api/v1/admin/lessons/:lessonId/vocabulary
+
+Requires `Authorization: Bearer <access token>` and the `content.update` permission (`CONTENT_EDITOR`, `ADMIN`,
+`SUPER_ADMIN`). Attaches an existing vocabulary entry to a lesson of a **DRAFT** course.
+
+Body: `vocabularyId` and optional `displayOrder` (integer `>= 0`). When `displayOrder` is omitted the entry is appended
+after the lesson's last link.
+
+Rules: the lesson must exist; the parent course must be `DRAFT` (any other status returns `409`, DEC-024); the entry must
+exist, be active and belong to the language of the course. A repeated pair returns `409 RESOURCE_CONFLICT`.
+
+Errors: `400 VALIDATION_ERROR` with `details[]`, `401 AUTHENTICATION_REQUIRED`, `403 PERMISSION_DENIED`,
+`404 RESOURCE_NOT_FOUND` for unknown lessons or entries, `409 RESOURCE_CONFLICT` for a duplicate link or a frozen course.
+Success is `201` with the link record (`id`, `lessonId`, `vocabularyId`, `displayOrder`, `createdAt`, `vocabulary`).
+
+#### DELETE /api/v1/admin/lessons/:lessonId/vocabulary/:vocabularyId
+
+Requires the `content.update` permission. Removes the link from a **DRAFT** course lesson; other statuses return `409`
+(DEC-024). Detaching a pair that was never linked returns `404 RESOURCE_NOT_FOUND`. Success is `200` with
+`{ "removed": true }`.
 
 #### POST /api/v1/admin/courses
 

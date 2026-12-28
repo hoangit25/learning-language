@@ -229,3 +229,19 @@ and a lesson inside the unpublished module) and a paid PUBLISHED course, then re
 
 Cleanup order in `afterAll`: enrollments -> exercises -> lesson versions -> lessons -> modules -> courses -> language ->
 accounts.
+
+## 14. Lesson Vocabulary Suite (P4-05)
+
+`apps/api/test/lesson-vocabulary.e2e-spec.ts` covers the lesson study list of the student learning phase:
+
+- Authoring: a `CONTENT_EDITOR` attaches entries to a DRAFT lesson (implicit append order and an
+  explicit order), receives `409` for a duplicate link, `400` for an inactive entry or one from another
+  language, `404` for unknown lessons or entries and `409` once the course is no longer DRAFT; a
+  `STUDENT` receives `403`.
+- Delivery: `GET /api/v1/lessons/:id/vocabulary` answers `401` without a token, `403` before enrollment
+  and `404` for an unpublished lesson; after enrollment it returns the entries in lesson order with the
+  translations, hides an inactive entry, reports `count` and `access`, and stamps `last_accessed_at`.
+- Detaching removes the entry from the list on the next read.
+
+The suite builds its own language (`xx-p405`), vocabulary rows, course, module, lesson, reviewer and
+admin accounts, then deletes them in `afterAll` in dependency order.

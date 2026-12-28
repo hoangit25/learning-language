@@ -30,6 +30,11 @@ describe('VocabularyService', () => {
   const create = jest.fn();
   const findById = jest.fn();
   const updateWithTranslations = jest.fn();
+  const findLessonVocabularyContext = jest.fn();
+  const findVocabularyTarget = jest.fn();
+  const findLastDisplayOrder = jest.fn();
+  const attachToLesson = jest.fn();
+  const detachFromLesson = jest.fn();
   let service: VocabularyService;
 
   beforeEach(() => {
@@ -37,12 +42,26 @@ describe('VocabularyService', () => {
     create.mockReset().mockResolvedValue(entry);
     findById.mockReset().mockResolvedValue(entry);
     updateWithTranslations.mockReset().mockResolvedValue(entry);
+    findLessonVocabularyContext
+      .mockReset()
+      .mockResolvedValue({ id: 'lesson-1', courseStatus: 'DRAFT', languageId: 'language-1' });
+    findVocabularyTarget
+      .mockReset()
+      .mockResolvedValue({ id: 'vocabulary-1', languageId: 'language-1', isActive: true });
+    findLastDisplayOrder.mockReset().mockResolvedValue(2);
+    attachToLesson.mockReset().mockResolvedValue({ id: 'link-1', displayOrder: 3 });
+    detachFromLesson.mockReset().mockResolvedValue(true);
 
     service = new VocabularyService({
       isLanguageActive,
       create,
       findById,
       updateWithTranslations,
+      findLessonVocabularyContext,
+      findVocabularyTarget,
+      findLastDisplayOrder,
+      attachToLesson,
+      detachFromLesson,
     } as unknown as VocabularyRepository);
   });
 
@@ -120,5 +139,121 @@ describe('VocabularyService', () => {
 
     expect((error as AppException).code).toBe(ERROR_CODES.RESOURCE_NOT_FOUND);
     expect(updateWithTranslations).not.toHaveBeenCalled();
+  });
+
+  it('appends an attachment after the last lesson entry', async () => {
+    await service.attachToLesson('lesson-1', { vocabularyId: 'vocabulary-1' });
+
+    expect(findLastDisplayOrder).toHaveBeenCalledWith('lesson-1');
+    expect(attachToLesson).toHaveBeenCalledWith('lesson-1', 'vocabulary-1', 3);
+  });
+
+  it('honours an explicit display order and skips the aggregate', async () => {
+    await service.attachToLesson('lesson-1', { vocabularyId: 'vocabulary-1', displayOrder: 0 });
+
+    expect(findLastDisplayOrder).not.toHaveBeenCalled();
+    expect(attachToLesson).toHaveBeenCalledWith('lesson-1', 'vocabulary-1', 0);
+  });
+
+  it('refuses attachments once the course leaves DRAFT', async () => {
+    for (const status of ['IN_REVIEW', 'APPROVED', 'PUBLISHED', 'ARCHIVED'] as const) {
+      findLessonVocabularyContext.mockResolvedValue({
+        id: 'lesson-1',
+        courseStatus: status,
+        languageId: 'language-1',
+      });
+
+      const error = await service
+        .attachToLesson('lesson-1', { vocabularyId: 'vocabulary-1' })
+        .catch((thrown: unknown) => thrown);
+
+      expect((error as AppException).code).toBe(ERROR_CODES.RESOURCE_CONFLICT);
+    }
+
+    expect(attachToLesson).not.toHaveBeenCalled();
+  });
+
+  it('rejects unknown lessons and unknown vocabulary entries', async () => {
+    findLessonVocabularyContext.mockResolvedValue(null);
+
+    let error = await service
+      .attachToLesson('missing', { vocabularyId: 'vocabulary-1' })
+      .catch((thrown: unknown) => thrown);
+
+    expect((error as AppException).code).toBe(ERROR_CODES.RESOURCE_NOT_FOUND);
+
+    findLessonVocabularyContext.mockResolvedValue({
+      id: 'lesson-1',
+      courseStatus: 'DRAFT',
+      languageId: 'language-1',
+    });
+    findVocabularyTarget.mockResolvedValue(null);
+
+    error = await service
+      .attachToLesson('lesson-1', { vocabularyId: 'missing' })
+      .catch((thrown: unknown) => thrown);
+
+    expect((error as AppException).code).toBe(ERROR_CODES.RESOURCE_NOT_FOUND);
+    expect(attachToLesson).not.toHaveBeenCalled();
+  });
+
+  it('rejects inactive vocabulary and entries from another language', async () => {
+    findVocabularyTarget.mockResolvedValue({
+      id: 'vocabulary-1',
+      languageId: 'language-1',
+      isActive: false,
+    });
+
+    let error = await service
+      .attachToLesson('lesson-1', { vocabularyId: 'vocabulary-1' })
+      .catch((thrown: unknown) => thrown);
+
+    expect((error as AppException).code).toBe(ERROR_CODES.VALIDATION_ERROR);
+    expect((error as AppException).details?.[0]?.field).toBe('vocabularyId');
+    expect((error as AppException).details?.[0]?.message).toContain('ngừng sử dụng');
+
+    findVocabularyTarget.mockResolvedValue({
+      id: 'vocabulary-1',
+      languageId: 'language-2',
+      isActive: true,
+    });
+
+    error = await service
+      .attachToLesson('lesson-1', { vocabularyId: 'vocabulary-1' })
+      .catch((thrown: unknown) => thrown);
+
+    expect((error as AppException).details?.[0]?.message).toContain('ngôn ngữ');
+    expect(attachToLesson).not.toHaveBeenCalled();
+  });
+
+  it('detaches an attachment and reports a missing link', async () => {
+    await expect(service.detachFromLesson('lesson-1', 'vocabulary-1')).resolves.toEqual({
+      removed: true,
+    });
+
+    expect(detachFromLesson).toHaveBeenCalledWith('lesson-1', 'vocabulary-1');
+
+    detachFromLesson.mockResolvedValue(false);
+
+    const error = await service
+      .detachFromLesson('lesson-1', 'vocabulary-1')
+      .catch((thrown: unknown) => thrown);
+
+    expect((error as AppException).code).toBe(ERROR_CODES.RESOURCE_NOT_FOUND);
+  });
+
+  it('keeps detaching behind the DRAFT freeze', async () => {
+    findLessonVocabularyContext.mockResolvedValue({
+      id: 'lesson-1',
+      courseStatus: 'PUBLISHED',
+      languageId: 'language-1',
+    });
+
+    const error = await service
+      .detachFromLesson('lesson-1', 'vocabulary-1')
+      .catch((thrown: unknown) => thrown);
+
+    expect((error as AppException).code).toBe(ERROR_CODES.RESOURCE_CONFLICT);
+    expect(detachFromLesson).not.toHaveBeenCalled();
   });
 });
