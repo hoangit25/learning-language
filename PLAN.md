@@ -3153,7 +3153,7 @@ Tests (Windows 11, Node 22.23.4, pnpm 9.0.0, Docker PostgreSQL 16 on 5433):
 - An earlier unit run caught a wrong controller base path (`admin/vocabulary/lessons/...` instead of
   `admin/lessons/...`), fixed by moving the controller to `@Controller('admin')` with explicit
   `vocabulary`/`lessons` segments.
-- CI: recorded by the follow-up evidence commit (see the next session entry line).
+- CI: pull request #23 -> 5/5 jobs success (run 52270604970).
 
 Issues:
 - Vocabulary edits stay live for enrolled learners (only the lesson body is snapshotted by DEC-028);
